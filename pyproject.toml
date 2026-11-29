@@ -22,7 +22,12 @@ musica = "musica.cli:main"
 
 [project.optional-dependencies]
 dev = [
+    "pandas>=2.2",
     "pytest>=8.0",
+]
+drift = [
+    "evidently>=0.7",
+    "pandas>=2.2",
 ]
 
 [build-system]
