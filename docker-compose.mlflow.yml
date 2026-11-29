@@ -1,0 +1,65 @@
+# MLflow tracking server: PostgreSQL (backend store) + MinIO (artifact store).
+# Usage: docker compose -f docker-compose.mlflow.yml --env-file configs/mlflow.env up -d
+# UI: http://localhost:5000   MinIO console: http://localhost:9001
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-mlflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in configs/mlflow.env}
+      POSTGRES_DB: ${POSTGRES_DB:-mlflow}
+    volumes: [mlflow-postgres:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-mlflow}"]
+      interval: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID:-minio}
+      MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY:?set in configs/mlflow.env}
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [mlflow-minio:/data]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 5s
+      retries: 10
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio: {condition: service_healthy}
+    environment:
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-minio}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+      MLFLOW_BUCKET: ${MLFLOW_BUCKET:-mlflow}
+      DVC_BUCKET: ${DVC_BUCKET:-dvc}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >
+        mc alias set local http://minio:9000 "$$AWS_ACCESS_KEY_ID" "$$AWS_SECRET_ACCESS_KEY" &&
+        mc mb --ignore-existing "local/$$MLFLOW_BUCKET" &&
+        mc mb --ignore-existing "local/$$DVC_BUCKET"
+
+  mlflow:
+    build: ./docker/mlflow
+    depends_on:
+      postgres: {condition: service_healthy}
+      minio-init: {condition: service_completed_successfully}
+    environment:
+      MLFLOW_S3_ENDPOINT_URL: http://minio:9000
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-minio}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+    command: >
+      mlflow server --host 0.0.0.0 --port 5000
+      --backend-store-uri postgresql://${POSTGRES_USER:-mlflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mlflow}
+      --artifacts-destination s3://${MLFLOW_BUCKET:-mlflow}
+      --serve-artifacts
+    ports: ["5000:5000"]
+
+volumes:
+  mlflow-postgres:
+  mlflow-minio:
