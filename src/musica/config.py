@@ -228,7 +228,7 @@ class MusicaConfig(BaseModel):
         return data
 
     @classmethod
-    def load(cls, path: Path = Path("musica.toml")) -> "MusicaConfig":
+    def load(cls, path: Path = Path("musica.toml")) -> MusicaConfig:
         logger.info("Chargement de la configuration: {}", path)
         data = load_toml_file(path)
         config = cls(**data)

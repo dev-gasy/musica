@@ -44,7 +44,7 @@ def extract_summary_features(audio: np.ndarray, sample_rate: int) -> dict[str, f
         "spectral_flatness": float(librosa.feature.spectral_flatness(y=y).mean()),
     }
     chroma = librosa.feature.chroma_stft(y=y, sr=sample_rate).mean(axis=1)
-    features.update({name: float(value) for name, value in zip(CHROMA_NAMES, chroma)})
+    features.update({name: float(value) for name, value in zip(CHROMA_NAMES, chroma, strict=True)})
     return features
 
 

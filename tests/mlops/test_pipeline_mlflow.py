@@ -4,10 +4,10 @@ import mlflow
 import pytest
 from mlflow import MlflowClient
 
+from musica.config import MusicaConfig
 from musica.mlops.candidates import LogRegCandidate
 from musica.mlops.pipeline import run_pipeline
 from musica.mlops.registry import CHAMPION, PREVIOUS, ModelRegistry
-from musica.config import MusicaConfig
 
 
 class WeakCandidate(LogRegCandidate):

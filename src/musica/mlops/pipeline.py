@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import numpy as np
 
@@ -119,7 +120,7 @@ def run_pipeline(
                         prepared.y_test, y_pred, labels
                     ),
                 })
-                for name, path in fitted.artifacts.items():
+                for path in fitted.artifacts.values():
                     mlflow.log_artifact(str(path), artifact_path="training")
                 model_uri = tracking.log_model(fitted, prepared.x_val[:5])
                 logger.info("{}: {}", fitted.name, {k: round(v, 4) for k, v in metrics.items()})

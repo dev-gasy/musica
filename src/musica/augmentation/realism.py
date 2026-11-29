@@ -13,9 +13,11 @@ from musica.audio.io import (
     fit_audio_length,
     list_wav_files,
     match_sample_rate,
-    peak_limit as limit_peak,
     read_audio,
     write_audio,
+)
+from musica.audio.io import (
+    peak_limit as limit_peak,
 )
 from musica.config import MusicaConfig
 

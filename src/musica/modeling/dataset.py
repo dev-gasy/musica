@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 import numpy as np
 
@@ -30,7 +30,7 @@ class ChordDataset:
         self.labels: list[str] = []
         self.label_to_index: dict[str, int] = {}
 
-    def discover(self) -> "ChordDataset":
+    def discover(self) -> ChordDataset:
         logger.info("Recherche des fichiers WAV dans {}", self.dataset_dir)
         self.audio_paths = sorted(self.dataset_dir.glob("**/*.wav"))
         if not self.audio_paths:

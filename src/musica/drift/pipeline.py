@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -29,7 +29,7 @@ class DriftRunResult:
 
     def as_dict(self) -> dict[str, Any]:
         return {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "scenario": self.scenario.as_dict(),
             "drift_types": self.drift_types,
             "alert": self.drift_types != ["no_drift"],
@@ -119,7 +119,7 @@ def run_drift(
 
     output_dir = config.resolve_path(project_root, output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     html_path = output_dir / f"drift_{scenario.name}_{stamp}.html"
     json_path = output_dir / f"drift_{scenario.name}_{stamp}.json"
     reference.to_csv(output_dir / "reference_features.csv", index=False)

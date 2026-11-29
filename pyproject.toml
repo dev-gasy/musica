@@ -68,6 +68,11 @@ ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["B"]
+"tests/drift/test_drift.py" = ["E402"]
+"main.py" = ["E402"]
+
+[tool.ruff.lint.flake8-bugbear]
+extend-immutable-calls = ["fastapi.File", "fastapi.Query", "musica.data.extraction.RetryPolicy"]
 
 [tool.coverage.run]
 source = ["src/musica"]

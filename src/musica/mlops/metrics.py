@@ -10,8 +10,9 @@ Metric choice (multi-class, 36 balanced chord classes):
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
-from typing import Any, Mapping, Sequence
+from typing import Any
 
 import numpy as np
 from sklearn.metrics import accuracy_score, f1_score, log_loss, top_k_accuracy_score

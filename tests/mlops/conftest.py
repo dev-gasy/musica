@@ -32,7 +32,7 @@ def prepared():
     labels = [f"{r}_{q}" for r in ROOTS for q in QUALITIES]
     dataset = SimpleNamespace(
         labels=labels,
-        audio_paths=[Path(f"{l}.wav") for l in labels],
+        audio_paths=[Path(f"{label}.wav") for label in labels],
         digest_paths=lambda paths: "digest",
     )
     return SimpleNamespace(

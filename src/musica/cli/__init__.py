@@ -6,8 +6,8 @@ import argparse
 import platform
 import shutil
 import sys
+from collections.abc import Callable
 from pathlib import Path
-from typing import Callable
 from urllib.error import HTTPError, URLError
 
 from musica.audio.chords import (
@@ -21,8 +21,8 @@ from musica.audio.manifest import build_audio_manifest
 from musica.augmentation.noise import (
     DEFAULT_INTERNET_NOISES,
     augment_wav_dataset_with_noise,
-    download_url,
     download_noise_wavs,
+    download_url,
     noise_sources_from_urls,
     parse_float_list,
 )

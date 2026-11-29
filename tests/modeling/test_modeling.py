@@ -22,7 +22,7 @@ def write_fake_dataset(root: Path, labels: tuple[str, ...] = ("C_maj", "D_min"))
         for index in range(6):
             path = root / "audio" / "chords" / note / f"{label}_{index}.wav"
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(f"{label}-{index}".encode("utf-8"))
+            path.write_bytes(f"{label}-{index}".encode())
 
 
 def test_config_loads_simple_toml(tmp_path: Path) -> None:

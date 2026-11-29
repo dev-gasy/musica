@@ -2,6 +2,7 @@ import json
 from pathlib import Path
 
 import pytest
+
 yaml = pytest.importorskip("yaml")
 
 pytest.importorskip("prometheus_client")
