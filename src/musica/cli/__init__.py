@@ -29,6 +29,7 @@ from musica.augmentation.noise import (
 from musica.augmentation.realism import augment_wav_dataset_with_realism
 from musica.augmentation.transpose import augment_wav_dataset_with_transposition
 from musica.config import MusicaConfig
+from musica.drift.simulation import SCENARIOS as DRIFT_SCENARIOS
 from musica.workflows.audio_bootstrap import ensure_training_audio_dataset
 
 CommandHandler = Callable[[argparse.Namespace, MusicaConfig], None]
@@ -573,7 +574,83 @@ def build_parser(config: MusicaConfig | None = None) -> argparse.ArgumentParser:
         help="Keep manifest rows even when the referenced audio file is missing.",
     )
 
+
+    drift_parser = subparsers.add_parser(
+        "drift",
+        help="Simulate a controlled drift and detect data/concept/performance drift.",
+    )
+    drift_parser.add_argument(
+        "--scenario",
+        choices=sorted(DRIFT_SCENARIOS),
+        default="combined",
+        help="Predefined drift scenario (default: combined).",
+    )
+    drift_parser.add_argument("--noise-snr-db", type=float, default=None,
+                              help="Override: add white noise at this SNR (dB).")
+    drift_parser.add_argument("--gain-db", type=float, default=None,
+                              help="Override: gain change in dB.")
+    drift_parser.add_argument("--pitch-semitones", type=int, default=None,
+                              help="Override: pitch shift (labels kept -> concept drift).")
+    drift_parser.add_argument("--lowpass-hz", type=float, default=None,
+                              help="Override: low-pass cutoff frequency.")
+    drift_parser.add_argument("--samples", type=non_negative_int, default=200,
+                              help="Clips per set, 0 = all (default: 200).")
+    drift_parser.add_argument("--p-value", type=positive_float, default=0.05,
+                              help="Per-feature KS p-value threshold (default: 0.05).")
+    drift_parser.add_argument("--share-threshold", type=positive_float, default=0.3,
+                              help="Alert when this share of features drifted (default: 0.3).")
+    drift_parser.add_argument("--max-accuracy-drop", type=positive_float, default=0.1,
+                              help="Tolerated accuracy drop before performance drift (default: 0.1).")
+    drift_parser.add_argument("--model", type=Path, default=None,
+                              help="Keras model (.keras) to evaluate on drifted labelled data.")
+    drift_parser.add_argument("--output-dir", type=Path, default=Path("reports/drift"),
+                              help="Report directory (default: reports/drift).")
+    drift_parser.add_argument("--fail-on-drift", action="store_true",
+                              help="Exit with code 2 when a drift alert is raised.")
+
     return parser
+
+
+def run_drift_command(args: argparse.Namespace, config: MusicaConfig) -> None:
+    from dataclasses import replace
+
+    from musica.drift.pipeline import run_drift
+
+    scenario = DRIFT_SCENARIOS[args.scenario]
+    overrides = {
+        "noise_snr_db": args.noise_snr_db,
+        "gain_db": args.gain_db,
+        "pitch_semitones": args.pitch_semitones,
+        "lowpass_hz": args.lowpass_hz,
+    }
+    overrides = {key: value for key, value in overrides.items() if value is not None}
+    if overrides:
+        scenario = replace(scenario, name=f"{scenario.name}-custom", **overrides)
+
+    result = run_drift(
+        config,
+        scenario,
+        output_dir=args.output_dir,
+        model_path=args.model,
+        n_samples=args.samples,
+        p_value_threshold=args.p_value,
+        share_threshold=args.share_threshold,
+        max_accuracy_drop=args.max_accuracy_drop,
+    )
+    summary = result.detection.summary()
+    print(f"Scenario: {scenario.name}")
+    print(f"Drift types: {', '.join(result.drift_types)}")
+    print(f"Drift share: {summary['drift_share']} (threshold {summary['share_threshold']})")
+    print(f"Drifted features: {', '.join(summary['drifted_columns']) or '-'}")
+    if result.performance:
+        perf = result.performance
+        print(
+            f"Accuracy: reference={perf.reference_accuracy:.3f} "
+            f"recent={perf.current_accuracy:.3f} drop={perf.accuracy_drop:.3f}"
+        )
+    print(f"Reports: {result.json_path} | {result.html_path}")
+    if args.fail_on_drift and result.drift_types != ["no_drift"]:
+        raise SystemExit(2)
 
 
 def run_generate_midi(args: argparse.Namespace, config: MusicaConfig) -> None:
@@ -898,6 +975,7 @@ COMMAND_HANDLERS: dict[str, CommandHandler] = {
     "augment-realistic": run_augment_realistic,
     "augment-transpose": run_augment_transpose,
     "build-manifest": run_build_manifest,
+    "drift": run_drift_command,
 }
 
 

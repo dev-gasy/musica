@@ -22,3 +22,6 @@ data/raw/
 
 # MLflow stack secrets
 configs/mlflow.env
+# drift reports are generated (musica drift)
+reports/drift/*
+!reports/drift/.gitkeep
