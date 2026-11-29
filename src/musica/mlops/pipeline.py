@@ -105,6 +105,7 @@ def run_pipeline(
         for candidate in candidates:
             with mlflow.start_run(run_name=candidate.name, nested=True) as child:
                 fitted = candidate.fit(prepared)
+                mlflow.log_dict({"labels": labels}, "labels.json")
                 mlflow.set_tag("model_name", fitted.name)
                 mlflow.set_tag("flavor", fitted.flavor)
                 mlflow.log_params(tracking.flatten_params(fitted.params))

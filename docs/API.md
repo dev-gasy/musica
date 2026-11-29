@@ -4,7 +4,7 @@ Code : `src/musica/serving/` · Tests : `tests/serving/test_api.py`
 
 ## Chargement du modèle
 1. **MLflow Model Registry** : `models:/$MUSICA_MODEL_NAME@$MUSICA_MODEL_ALIAS`
-   (par défaut `musica-chord-cnn@champion`, tracking `sqlite:///mlflow.db`).
+   (par défaut `musica-chords@champion`, tracking `sqlite:///mlflow.db`).
    Les labels sont lus dans l'artefact `labels.json` (`{"labels": [...]}`) du run s'il existe,
    sinon les 36 accords `ROOT_{maj,min,dim}`.
 2. **Repli local** : `MUSICA_LOCAL_MODEL_PATH` (défaut `models/best_model.keras`,
@@ -27,7 +27,7 @@ Exemple de réponse `/predict` :
 ```json
 {"prediction": "C_maj", "confidence": 0.91,
  "top_k": [{"label": "C_maj", "probability": 0.91}, {"label": "A_min", "probability": 0.05}],
- "model": {"name": "musica-chord-cnn", "version": "3", "source": "registry", "n_labels": 36},
+ "model": {"name": "musica-chords", "version": "3", "source": "registry", "n_labels": 36},
  "request_id": "4f1c..."}
 ```
 

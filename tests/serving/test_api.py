@@ -42,7 +42,7 @@ def make_client(proba=(0.1, 0.7, 0.2), fail=False, factory=None, max_bytes=1_000
     settings = ServingSettings(max_upload_bytes=max_bytes, top_k=2)
 
     def default_factory(_s):
-        return LoadedModel(FakeKeras(proba, fail), "musica-chord-cnn", "7", "registry", LABELS)
+        return LoadedModel(FakeKeras(proba, fail), "musica-chords", "7", "registry", LABELS)
 
     app = create_app(
         settings,
@@ -69,7 +69,7 @@ def test_health_ok_exposes_version():
 def test_model_endpoint():
     with make_client() as c:
         r = c.get("/model")
-    assert r.json() == {"name": "musica-chord-cnn", "version": "7", "source": "registry", "n_labels": 3}
+    assert r.json() == {"name": "musica-chords", "version": "7", "source": "registry", "n_labels": 3}
 
 
 def test_predict_success():

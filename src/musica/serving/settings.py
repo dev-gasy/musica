@@ -14,7 +14,7 @@ def _env(name: str, default: str) -> str:
 
 @dataclass(frozen=True)
 class ServingSettings:
-    model_name: str = field(default_factory=lambda: _env("MUSICA_MODEL_NAME", "musica-chord-cnn"))
+    model_name: str = field(default_factory=lambda: _env("MUSICA_MODEL_NAME", "musica-chords"))
     model_alias: str = field(default_factory=lambda: _env("MUSICA_MODEL_ALIAS", "champion"))
     tracking_uri: str = field(
         default_factory=lambda: _env("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")

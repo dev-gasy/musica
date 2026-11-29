@@ -60,11 +60,23 @@ def _load_from_registry(settings: ServingSettings) -> LoadedModel:
     except Exception:  # noqa: BLE001 - flavour may differ (keras / pyfunc)
         model = mlflow.pyfunc.load_model(uri)
     labels = DEFAULT_LABELS
+    # labels.json is logged on the model's run or on its parent pipeline run.
+    run_ids = [mv.run_id]
     try:
-        labels_dict = mlflow.artifacts.load_dict(f"runs:/{mv.run_id}/labels.json")
-        labels = list(labels_dict.get("labels", labels))
-    except Exception:  # noqa: BLE001 - labels artifact is optional
-        logger.info("Pas d'artefact labels.json, labels par defaut utilises")
+        parent_id = client.get_run(mv.run_id).data.tags.get("mlflow.parentRunId")
+        if parent_id:
+            run_ids.append(parent_id)
+    except Exception:  # noqa: BLE001
+        pass
+    for run_id in run_ids:
+        try:
+            labels_dict = mlflow.artifacts.load_dict(f"runs:/{run_id}/labels.json")
+            labels = list(labels_dict.get("labels", labels))
+            break
+        except Exception:  # noqa: BLE001 - labels artifact is optional
+            continue
+    else:
+        logger.warning("Pas d'artefact labels.json, labels par defaut utilises")
     return LoadedModel(model, settings.model_name, str(mv.version), "registry", labels)
 
 
