@@ -1,0 +1,60 @@
+groups:
+  - name: musica-technical
+    rules:
+      - alert: MusicaApiDown
+        expr: max(up{job="musica-api"}) == 0
+        for: 1m
+        labels: {severity: critical}
+        annotations:
+          summary: "musica API indisponible"
+          description: "Aucune cible musica-api ne répond depuis 1 min."
+      - alert: MusicaHighErrorRate
+        expr: |
+          sum(rate(musica_http_requests_total{status=~"5.."}[5m]))
+            / clamp_min(sum(rate(musica_http_requests_total[5m])), 1e-9) > 0.05
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Taux d'erreurs 5xx > 5 %"
+      - alert: MusicaHighLatencyP95
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(musica_http_request_duration_seconds_bucket[5m]))) > 1
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Latence p95 > 1 s"
+      - alert: MusicaHighMemory
+        expr: max(process_resident_memory_bytes{job="musica-api"}) > 2e9
+        for: 10m
+        labels: {severity: warning}
+        annotations:
+          summary: "Mémoire RSS de l'API > 2 Go"
+  - name: musica-model
+    rules:
+      - alert: MusicaNoModelLoaded
+        expr: absent(musica_model_loaded == 1)
+        for: 5m
+        labels: {severity: critical}
+        annotations:
+          summary: "Aucun modèle chargé dans l'API"
+      - alert: MusicaLowConfidence
+        expr: |
+          (sum(rate(musica_prediction_confidence_sum[30m]))
+            / clamp_min(sum(rate(musica_prediction_confidence_count[30m])), 1e-9) < 0.5)
+          and on() (sum(rate(musica_prediction_confidence_count[30m])) > 0)
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Confiance moyenne des prédictions < 0.5 (dérive possible)"
+      - alert: MusicaDataDrift
+        expr: musica_drift_score > 0.2
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "Score de dérive > 0.2 sur {{ $labels.feature }}"
+      - alert: MusicaAccuracyDrop
+        expr: min(musica_model_accuracy) < 0.7
+        for: 15m
+        labels: {severity: warning}
+        annotations:
+          summary: "Accuracy sur feedback labellisé < 0.7"
