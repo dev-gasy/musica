@@ -19,3 +19,6 @@ assets/soundfonts/*.sf2
 
 # Raw data store (extraction output, not versioned in Git)
 data/raw/
+
+# MLflow stack secrets
+configs/mlflow.env
