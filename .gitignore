@@ -16,3 +16,6 @@ assets/soundfonts/*.sf2
 
 # graft's local graph cache — regenerable, not committed (run `graft build`).
 /graft/
+
+# Raw data store (extraction output, not versioned in Git)
+data/raw/
