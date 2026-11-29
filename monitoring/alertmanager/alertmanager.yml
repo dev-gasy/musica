@@ -1,0 +1,9 @@
+# Local default: alerts are visible in the Alertmanager UI (http://localhost:9093).
+# Add a real receiver (email, Slack webhook...) in an environment-specific file; never commit secrets.
+route:
+  receiver: default
+  group_by: [alertname]
+  group_wait: 30s
+  repeat_interval: 4h
+receivers:
+  - name: default
