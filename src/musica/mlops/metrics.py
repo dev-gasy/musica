@@ -60,8 +60,14 @@ def compute_metrics(
         accuracy=float(accuracy_score(y_true, y_pred)),
         f1_macro=float(f1_score(y_true, y_pred, labels=labels, average="macro", zero_division=0)),
         top3_accuracy=float(top_k_accuracy_score(y_true, proba, k=k, labels=labels)),
-        log_loss=float(log_loss(y_true, np.clip(proba, 1e-7, 1.0), labels=labels)),
+        log_loss=float(log_loss(y_true, normalize_proba(proba), labels=labels)),
     )
+
+
+def normalize_proba(proba: np.ndarray, eps: float = 1e-7) -> np.ndarray:
+    """Clip away exact 0/1 then renormalise rows so they sum to one."""
+    clipped = np.clip(proba, eps, 1.0)
+    return clipped / clipped.sum(axis=1, keepdims=True)
 
 
 def overfitting_report(
