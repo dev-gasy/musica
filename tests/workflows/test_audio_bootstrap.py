@@ -8,8 +8,8 @@ from musica.workflows import audio_bootstrap
 
 
 def test_audio_bootstrap_skips_generation_when_dataset_has_wavs(
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     wav_path = tmp_path / "audio" / "chords" / "clean" / "C" / "C_maj.wav"
     wav_path.parent.mkdir(parents=True)
@@ -32,8 +32,8 @@ def test_audio_bootstrap_skips_generation_when_dataset_has_wavs(
 
 
 def test_audio_bootstrap_generates_clean_wavs_when_dataset_is_empty(
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     calls = []
     config = MusicaConfig(
@@ -80,8 +80,8 @@ def test_audio_bootstrap_generates_clean_wavs_when_dataset_is_empty(
 
 
 def test_audio_bootstrap_can_generate_default_derived_layout(
-        monkeypatch: pytest.MonkeyPatch,
-        tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
 ) -> None:
     calls = []
     config = MusicaConfig(
@@ -145,7 +145,7 @@ def test_audio_bootstrap_can_generate_default_derived_layout(
 
 
 def test_audio_bootstrap_copies_recorded_assets_to_audio_dataset(
-        tmp_path: Path,
+    tmp_path: Path,
 ) -> None:
     source_path = tmp_path / "assets" / "recorded" / "Ab_min_take001.wav"
     source_path.parent.mkdir(parents=True)

@@ -13,17 +13,13 @@ uv run musica-mlops pipeline
 
 Étapes enchaînées (`musica.mlops.pipeline.run_pipeline`) :
 
-1. chargement de `musica.toml` ;
-2. découverte des WAV (`audio/chords`), split stratifié train/val/test **par fichier** (aucune fuite entre splits) ;
-3. extraction des features chroma-CQT (cache dans `logs/features`) ;
-4. entraînement de chaque modèle candidat (run MLflow imbriqué par modèle) ;
-5. évaluation sur train / validation / test + analyse du surapprentissage ;
-6. sélection du meilleur sur la **validation** (jamais sur le test) ;
-7. enregistrement dans le Model Registry (`musica-chords`) et promotion de l'alias `@champion`
-   si le gate qualité est passé.
+1. Ingestion des prises et clips ESC‑10 dans `data/raw/`, avec journal, SHA‑256 et provenance. Les copies ESC‑10 versionnées permettent de travailler hors ligne. En leur absence, la récupération HTTP applique une politique de relance.
+2. Génération des accords et augmentations manquants dans `audio/chords/`.
+3. Validation Pandera, retrait des fichiers invalides et split par groupe d’origine. Les prises réelles sont réservées au test. Le manifeste des splits et le journal d’ingestion sont enregistrés dans MLflow.
+4. Extraction des chromas CQT, entraînement et évaluation des deux candidats dans des runs distincts.
+5. Sélection par F1 macro de validation, enregistrement et promotion éventuelle selon le contrôle qualité.
 
-Variante DVC : `dvc repro` exécute la même commande (stage `train` de `dvc.yaml`) quand les données,
-la config ou le code ont changé.
+Les fichiers de départ sont identifiés par le commit Git et les empreintes d’ingestion. Les données dérivées sont reconstruites localement. Le stage `train` de `dvc.yaml` permet d’orchestrer la même commande après `uv run dvc init`. Le stockage DVC distant est optionnel et doit être provisionné séparément.
 
 ## 2. Modèles comparés
 
@@ -91,7 +87,7 @@ Modèle enregistré `musica-chords` (variable `MUSICA_MODEL_NAME`). On utilise l
 - `@champion` : version servie (`models:/musica-chords@champion`) ;
 - `@previous` : ancien champion, cible par défaut du rollback.
 
-Gate de promotion : la nouvelle version ne devient champion que si son `test_f1_macro` est ≥ à celui
+Gate de promotion : la nouvelle version ne devient champion que si son `val_f1_macro` est ≥ à celui
 du champion actuel (sinon elle est enregistrée mais non promue). `--force-promote` contourne le gate,
 `--no-promote` enregistre sans promouvoir.
 
@@ -110,6 +106,8 @@ uv run musica-mlops rollback --version 3
 uv run musica-mlops promote 4
 ```
 
+L’API résout l’alias au démarrage. Après une promotion ou un rollback, redémarrez l’API et vérifiez la version renvoyée par `/model`, puis lancez une prédiction.
+
 Chaque promotion pose le tag `promotion_reason` sur la version (traçabilité du rollback).
 
 ## 6. Serveur MLflow : PostgreSQL + MinIO
@@ -122,18 +120,20 @@ cp configs/mlflow.env.example configs/mlflow.env   # puis changer les mots de pa
 ```
 
 ```bash
-docker compose -f docker-compose.mlflow.yml --env-file configs/mlflow.env up -d
+docker compose -f docker-compose.mlflow.yml --env-file configs/mlflow.env up -d --build
 ```
 
+Le premier démarrage compile MinIO et son client `mc` à partir de versions figées des sources officielles.
+
 ```bash
-export MLFLOW_TRACKING_URI=http://localhost:5000
+export MLFLOW_TRACKING_URI=http://localhost:5001
 uv run musica-mlops pipeline
 ```
 
 - backend store : PostgreSQL 16 (volume `mlflow-postgres`) ;
 - artifact store : MinIO, bucket `mlflow`, servi par le serveur (`--serve-artifacts`) : le client n'a
   besoin d'aucun identifiant S3 ;
-- UI MLflow : http://localhost:5000 · console MinIO : http://localhost:9001.
+- UI MLflow : http://localhost:5001 · console MinIO : http://localhost:9001.
 
 `configs/mlflow.env` est ignoré par git ; aucun secret n'est versionné.
 

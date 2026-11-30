@@ -111,9 +111,9 @@ def test_setup_env_accepts_skip_args() -> None:
 
 
 def test_setup_env_plan_only_prints_steps_without_side_effects(
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("musica.cli.shutil.which", lambda _name: None)
@@ -148,9 +148,9 @@ def test_setup_env_plan_only_prints_steps_without_side_effects(
 
 
 def test_setup_env_skips_steps_that_are_already_done(
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("musica.cli.shutil.which", lambda _name: "/usr/bin/fluidsynth")
@@ -219,17 +219,15 @@ def test_setup_env_skips_steps_that_are_already_done(
 
 
 def test_setup_env_warns_and_continues_when_soundfont_download_fails(
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
-        capsys: pytest.CaptureFixture[str],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("musica.cli.shutil.which", lambda _name: "/usr/bin/fluidsynth")
     monkeypatch.setattr(
         "musica.cli.download_soundfont",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            OSError("HTTP Error 403: Forbidden")
-        ),
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("HTTP Error 403: Forbidden")),
     )
     monkeypatch.setattr(
         "musica.cli.download_noise_wavs",
@@ -277,16 +275,14 @@ def test_setup_env_warns_and_continues_when_soundfont_download_fails(
 
 
 def test_setup_env_fails_when_fluidsynth_requires_missing_soundfont(
-        tmp_path: Path,
-        monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.chdir(tmp_path)
     monkeypatch.setattr("musica.cli.shutil.which", lambda _name: "/usr/bin/fluidsynth")
     monkeypatch.setattr(
         "musica.cli.download_soundfont",
-        lambda *_args, **_kwargs: (_ for _ in ()).throw(
-            OSError("HTTP Error 403: Forbidden")
-        ),
+        lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("HTTP Error 403: Forbidden")),
     )
     args = argparse.Namespace(
         platform="macos",
@@ -348,7 +344,7 @@ def test_audio_command_defaults_use_feature_first_config() -> None:
 
 
 def test_download_soundfont_handler_creates_parent_and_downloads(
-        tmp_path, monkeypatch: pytest.MonkeyPatch
+    tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     calls = []
 
@@ -399,7 +395,7 @@ def test_download_assets_accepts_unified_download_args() -> None:
 
 
 def test_download_assets_handler_downloads_soundfont_and_noises(
-        tmp_path, monkeypatch: pytest.MonkeyPatch
+    tmp_path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     soundfont_calls = []
     noise_calls = []
@@ -411,7 +407,9 @@ def test_download_assets_handler_downloads_soundfont_and_noises(
         return True
 
     def fake_download_noise_wavs(output_dir, *, sources, overwrite=False, manifest_path=None):
-        noise_calls.append((output_dir, tuple(source.url for source in sources), overwrite, manifest_path))
+        noise_calls.append(
+            (output_dir, tuple(source.url for source in sources), overwrite, manifest_path)
+        )
         output_dir.mkdir(parents=True, exist_ok=True)
         return [object()]
 
@@ -433,9 +431,5 @@ def test_download_assets_handler_downloads_soundfont_and_noises(
 
     run_download_assets(args, MusicaConfig())
 
-    assert soundfont_calls == [
-        (soundfont_path, "https://example.test/font.sf2", True)
-    ]
-    assert noise_calls == [
-        (noise_dir, ("https://example.test/noise.wav",), True, manifest_path)
-    ]
+    assert soundfont_calls == [(soundfont_path, "https://example.test/font.sf2", True)]
+    assert noise_calls == [(noise_dir, ("https://example.test/noise.wav",), True, manifest_path)]

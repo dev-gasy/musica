@@ -8,15 +8,16 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any, Protocol
 
 import numpy as np
 
 from musica.config import MusicaConfig
+from musica.data.guitarset import guitarset_player
 from musica.logging import logger
-from musica.modeling.augmentation import TranspositionAugmenter
+from musica.modeling.augmentation import TranspositionAugmenter, balanced_domain_weights
 from musica.modeling.training import ChordTrainer, PreparedData
 
 
@@ -60,10 +61,7 @@ class CnnCandidate:
     def fit(self, prepared: PreparedData) -> FittedCandidate:
         trainer = ChordTrainer(self.config, prepared.dataset, project_root=self.project_root)
         result = trainer.train_or_load(prepared)
-        params = {
-            k: v for k, v in trainer.training_params(prepared.split).items()
-            if k != "labels"
-        }
+        params = {k: v for k, v in trainer.training_params(prepared.split).items() if k != "labels"}
         params["cache_hit"] = result.cache_hit
         artifacts = {}
         if result.history_log_path.exists():
@@ -90,7 +88,12 @@ class LogRegCandidate:
             LogisticRegression(C=self.c, max_iter=self.max_iter, random_state=self.config.seed),
         )
         logger.info("Entrainement baseline logreg: {} exemples", x_aug.shape[0])
-        model.fit(pool_features(x_aug), y_aug)
+        weights = (
+            balanced_domain_weights(prepared.split.train_paths)
+            if self.config.include_guitarset and prepared.split is not None
+            else None
+        )
+        model.fit(pool_features(x_aug), y_aug, logisticregression__sample_weight=weights)
         params = {
             "model_type": "logistic_regression",
             "C": self.c,
@@ -98,18 +101,42 @@ class LogRegCandidate:
             "features": "chroma_mean_std_pooled",
             "augmentation": "all_transpositions_0_to_11",
             "seed": self.config.seed,
+            "domain_balance": "equal_total_weight" if weights is not None else "none",
         }
         return FittedCandidate(self.name, "sklearn", model, params)
 
 
+class SyntheticLogRegCandidate(LogRegCandidate):
+    name = "logreg-synthetic"
+
+    def fit(self, prepared: PreparedData) -> FittedCandidate:
+        synthetic = np.array(
+            [guitarset_player(path) is None for path in prepared.split.train_paths]
+        )
+        train_paths = [
+            path for path, keep in zip(prepared.split.train_paths, synthetic, strict=True) if keep
+        ]
+        fitted = super().fit(
+            replace(
+                prepared,
+                split=replace(prepared.split, train_paths=train_paths),
+                x_train=prepared.x_train[synthetic],
+                y_train=prepared.y_train[synthetic],
+            )
+        )
+        fitted.params["train_domain"] = "synthetic"
+        return fitted
+
+
 def build_candidates(
-        names: list[str] | tuple[str, ...],
-        config: MusicaConfig,
-        project_root: Path,
+    names: list[str] | tuple[str, ...],
+    config: MusicaConfig,
+    project_root: Path,
 ) -> list[Candidate]:
     factories = {
         "cnn": lambda: CnnCandidate(config, project_root),
         "logreg": lambda: LogRegCandidate(config),
+        "logreg-synthetic": lambda: SyntheticLogRegCandidate(config),
     }
     unknown = sorted(set(names) - set(factories))
     if unknown:

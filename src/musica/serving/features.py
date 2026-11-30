@@ -27,14 +27,14 @@ def decode_wav(data: bytes) -> tuple[np.ndarray, int]:
 
 
 def chroma_features(
-        audio: np.ndarray,
-        sr: int,
-        *,
-        sample_rate: int = 22050,
-        target_duration: float = 1.5,
-        hop_length: int = 512,
-        bins_per_octave: int = 12,
-        n_chroma: int = 12,
+    audio: np.ndarray,
+    sr: int,
+    *,
+    sample_rate: int = 22050,
+    target_duration: float = 1.5,
+    hop_length: int = 512,
+    bins_per_octave: int = 12,
+    n_chroma: int = 12,
 ) -> np.ndarray:
     """Same features as ``FeatureExtractor.audio_features`` but from memory."""
     import librosa
@@ -45,7 +45,10 @@ def chroma_features(
     audio = audio[:target]
     audio = np.pad(audio, (0, max(0, target - len(audio))))
     chroma = librosa.feature.chroma_cqt(
-        y=audio, sr=sample_rate, hop_length=hop_length,
-        bins_per_octave=bins_per_octave, n_chroma=n_chroma,
+        y=audio,
+        sr=sample_rate,
+        hop_length=hop_length,
+        bins_per_octave=bins_per_octave,
+        n_chroma=n_chroma,
     )
     return chroma.T[..., np.newaxis].astype(np.float32)

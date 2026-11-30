@@ -38,9 +38,12 @@ def prepared():
     return SimpleNamespace(
         dataset=dataset,
         split=None,
-        x_train=x_train, y_train=y_train,
-        x_val=x_val, y_val=y_val,
-        x_test=x_test, y_test=y_test,
+        x_train=x_train,
+        y_train=y_train,
+        x_val=x_val,
+        y_val=y_val,
+        x_test=x_test,
+        y_test=y_test,
     )
 
 

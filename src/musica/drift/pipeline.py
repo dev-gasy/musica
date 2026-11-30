@@ -26,6 +26,7 @@ class DriftRunResult:
     drift_types: list[str]
     json_path: Path
     html_path: Path
+    model: dict[str, Any] | None = None
 
     def as_dict(self) -> dict[str, Any]:
         return {
@@ -35,6 +36,7 @@ class DriftRunResult:
             "alert": self.drift_types != ["no_drift"],
             "data_drift": self.detection.summary(),
             "performance": self.performance.as_dict() if self.performance else None,
+            "model": self.model,
             "reports": {"json": str(self.json_path), "html": str(self.html_path)},
         }
 
@@ -62,11 +64,11 @@ def chroma_input(audio: np.ndarray, config: MusicaConfig) -> np.ndarray:
 
 
 def build_rows(
-        paths: list[Path],
-        config: MusicaConfig,
-        scenario: DriftScenario | None,
-        rng: np.random.Generator,
-        want_model_input: bool,
+    paths: list[Path],
+    config: MusicaConfig,
+    scenario: DriftScenario | None,
+    rng: np.random.Generator,
+    want_model_input: bool,
 ) -> tuple[list[dict[str, Any]], list[np.ndarray]]:
     rows, inputs = [], []
     for path in paths:
@@ -88,38 +90,41 @@ def sample_paths(paths: list[Path], n: int, rng: np.random.Generator) -> list[Pa
 
 
 def run_drift(
-        config: MusicaConfig,
-        scenario: DriftScenario,
-        *,
-        project_root: Path | None = None,
-        output_dir: Path = Path("reports/drift"),
-        model_path: Path | None = None,
-        n_samples: int = 200,
-        p_value_threshold: float = 0.05,
-        share_threshold: float = 0.3,
-        max_accuracy_drop: float = 0.1,
-        seed: int | None = None,
+    config: MusicaConfig,
+    scenario: DriftScenario,
+    *,
+    project_root: Path | None = None,
+    output_dir: Path = Path("reports/drift"),
+    model_path: Path | None = None,
+    registry_model: bool = False,
+    n_samples: int = 200,
+    p_value_threshold: float = 0.05,
+    share_threshold: float = 0.3,
+    max_accuracy_drop: float = 0.1,
+    seed: int | None = None,
 ) -> DriftRunResult:
     from musica.modeling.dataset import ChordDataset
 
     project_root = project_root or Path.cwd()
     rng = np.random.default_rng(config.seed if seed is None else seed)
     dataset = ChordDataset(config, project_root=project_root).discover()
-    split = dataset.split()
+    split = dataset.validated_split()
 
-    # 1. reference = training distribution; 2. recent = held-out clips + drift.
-    ref_paths = sample_paths(split.train_paths, n_samples, rng)
-    cur_paths = sample_paths(split.test_paths or split.val_paths, n_samples, rng)
-    logger.info("Drift: reference={} recent={} scenario={}", len(ref_paths), len(cur_paths), scenario.name)
+    # Apply scenarios to the same held-out cohort to isolate the perturbation.
+    ref_paths = sample_paths(split.test_paths, n_samples, rng)
+    cur_paths = ref_paths
+    logger.info(
+        "Drift: reference={} recent={} scenario={}", len(ref_paths), len(cur_paths), scenario.name
+    )
 
-    want_model = model_path is not None
+    want_model = model_path is not None or registry_model
     ref_rows, ref_x = build_rows(ref_paths, config, None, rng, want_model)
     cur_rows, cur_x = build_rows(cur_paths, config, scenario, rng, want_model)
     reference, current = features_frame(ref_rows), features_frame(cur_rows)
 
     output_dir = config.resolve_path(project_root, output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     html_path = output_dir / f"drift_{scenario.name}_{stamp}.html"
     json_path = output_dir / f"drift_{scenario.name}_{stamp}.json"
     reference.to_csv(output_dir / "reference_features.csv", index=False)
@@ -135,24 +140,45 @@ def run_drift(
     )
 
     performance = None
+    model_info = None
     if want_model:
-        import tensorflow as tf
+        from musica.serving.model_loader import load_model
+        from musica.serving.settings import ServingSettings
 
-        model = tf.keras.models.load_model(config.resolve_path(project_root, model_path))
-        # Labels stay the original ones: with a pitch shift the audio now
-        # sounds like another chord, i.e. P(y|X) changed (concept drift).
-        y_ref = np.array([dataset.label_to_index[dataset.label_from_path(p)] for p in ref_paths])
-        y_cur = np.array([dataset.label_to_index[dataset.label_from_path(p)] for p in cur_paths])
-        pred_ref = np.argmax(model.predict(np.stack(ref_x), verbose=0), axis=1)
-        pred_cur = np.argmax(model.predict(np.stack(cur_x), verbose=0), axis=1)
-        performance = compare_performance(y_ref, pred_ref, y_cur, pred_cur, max_accuracy_drop)
+        if registry_model:
+            model = load_model(ServingSettings(), allow_local_fallback=False)
+            labels = model.labels
+            predict = model.predict_batch
+            model_info = model.info()
+        else:
+            import tensorflow as tf
+
+            path = config.resolve_path(project_root, model_path)
+            keras_model = tf.keras.models.load_model(path)
+            labels = dataset.labels
+
+            def predict(batch):
+                return keras_model.predict(batch, verbose=0)
+
+            model_info = {"name": path.stem, "source": "local", "path": str(path)}
+
+        # Labels are known and stay unchanged between the paired scenarios.
+        expected = np.asarray([dataset.label_from_path(p) for p in ref_paths])
+        ordered_labels = np.asarray(labels)
+        pred_ref = ordered_labels[np.argmax(predict(np.stack(ref_x)), axis=1)]
+        pred_cur = ordered_labels[np.argmax(predict(np.stack(cur_x)), axis=1)]
+        performance = compare_performance(expected, pred_ref, expected, pred_cur, max_accuracy_drop)
 
     drift_types = classify_drift(detection.dataset_drift, performance, scenario.shifts_labels)
-    result = DriftRunResult(scenario, detection, performance, drift_types, json_path, html_path)
+    result = DriftRunResult(
+        scenario, detection, performance, drift_types, json_path, html_path, model_info
+    )
     payload = result.as_dict()
     if detection.evidently is None:
         write_fallback_html(html_path, payload)
-    json_path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+    temp_path = json_path.with_suffix(".tmp")
+    temp_path.write_text(json.dumps(payload, indent=2, default=str), encoding="utf-8")
+    temp_path.replace(json_path)
     log_drift_event(output_dir / "drift_events.jsonl", payload)
     return result
 
@@ -166,14 +192,16 @@ def log_drift_event(events_path: Path, payload: dict[str, Any]) -> None:
     log = logger.warning if payload["alert"] else logger.info
     log(
         "DRIFT_EVENT alert={} types={} share={} columns={}",
-        payload["alert"], payload["drift_types"], event["drift_share"], event["drifted_columns"],
+        payload["alert"],
+        payload["drift_types"],
+        event["drift_share"],
+        event["drifted_columns"],
     )
 
 
 def write_fallback_html(path: Path, payload: dict[str, Any]) -> None:
     rows = "".join(
-        ("<tr style='background:#fdd'>" if c["drifted"] else "<tr>")
-        + f"<td>{c['column']}</td>"
+        ("<tr style='background:#fdd'>" if c["drifted"] else "<tr>") + f"<td>{c['column']}</td>"
         f"<td>{c['statistic']:.3f}</td><td>{c['p_value']:.4f}</td>"
         f"<td>{c['reference_mean']:.4g}</td><td>{c['current_mean']:.4g}</td>"
         f"<td>{'yes' if c['drifted'] else 'no'}</td></tr>"
@@ -183,7 +211,8 @@ def write_fallback_html(path: Path, payload: dict[str, Any]) -> None:
     perf_html = (
         f"<p>Accuracy reference {perf['reference_accuracy']:.3f} -> "
         f"recent {perf['current_accuracy']:.3f} (drop {perf['accuracy_drop']:.3f})</p>"
-        if perf else "<p>No model evaluated (use --model).</p>"
+        if perf
+        else "<p>No model evaluated (use --model).</p>"
     )
     path.write_text(
         "<html><head><meta charset='utf-8'><title>Musica drift report</title></head><body>"

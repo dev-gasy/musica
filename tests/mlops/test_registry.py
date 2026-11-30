@@ -12,8 +12,12 @@ class FakeClient:
 
     def search_model_versions(self, _filter):
         return [
-            SimpleNamespace(version=str(v), run_id=f"r{v}",
-                            aliases=[a for a, t in self.aliases.items() if t == str(v)], tags=tags)
+            SimpleNamespace(
+                version=str(v),
+                run_id=f"r{v}",
+                aliases=[a for a, t in self.aliases.items() if t == str(v)],
+                tags=tags,
+            )
             for v, tags in self.versions.items()
         ]
 

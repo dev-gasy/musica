@@ -47,14 +47,14 @@ groups:
         annotations:
           summary: "Confiance moyenne des prédictions < 0.5 (dérive possible)"
       - alert: MusicaDataDrift
-        expr: musica_drift_score > 0.2
+        expr: musica_drift_alert == 1
         for: 5m
         labels: {severity: warning}
         annotations:
-          summary: "Score de dérive > 0.2 sur {{ $labels.feature }}"
-      - alert: MusicaAccuracyDrop
+          summary: "Alerte dans le dernier rapport de dérive"
+      - alert: MusicaLowTestAccuracy
         expr: min(musica_model_accuracy) < 0.7
         for: 15m
         labels: {severity: warning}
         annotations:
-          summary: "Accuracy sur feedback labellisé < 0.7"
+          summary: "Accuracy sur le jeu de test labellisé < 0.7"

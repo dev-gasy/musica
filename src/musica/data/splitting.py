@@ -26,11 +26,11 @@ class DataLeakageError(AssertionError):
 
 
 def group_split(
-        catalog: pd.DataFrame,
-        val_ratio: float = 0.15,
-        test_ratio: float = 0.15,
-        seed: int = 0,
-        recorded_test_only: bool = False,
+    catalog: pd.DataFrame,
+    val_ratio: float = 0.15,
+    test_ratio: float = 0.15,
+    seed: int = 0,
+    recorded_test_only: bool = False,
 ) -> pd.DataFrame:
     if not 0 < val_ratio + test_ratio < 1:
         raise ValueError("val_ratio + test_ratio must be in (0, 1)")
@@ -55,7 +55,7 @@ def group_split(
             n_val = max(1, n_val)
             n_test = max(1, n_test) if not recorded_test_only else n_test
         test_g = order[:n_test]
-        val_g = order[n_test:n_test + n_val]
+        val_g = order[n_test : n_test + n_val]
         df.loc[df["group"].isin(test_g), "split"] = "test"
         df.loc[df["group"].isin(val_g), "split"] = "validation"
 

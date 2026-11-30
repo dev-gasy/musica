@@ -574,7 +574,6 @@ def build_parser(config: MusicaConfig | None = None) -> argparse.ArgumentParser:
         help="Keep manifest rows even when the referenced audio file is missing.",
     )
 
-
     drift_parser = subparsers.add_parser(
         "drift",
         help="Simulate a controlled drift and detect data/concept/performance drift.",
@@ -585,28 +584,69 @@ def build_parser(config: MusicaConfig | None = None) -> argparse.ArgumentParser:
         default="combined",
         help="Predefined drift scenario (default: combined).",
     )
-    drift_parser.add_argument("--noise-snr-db", type=float, default=None,
-                              help="Override: add white noise at this SNR (dB).")
-    drift_parser.add_argument("--gain-db", type=float, default=None,
-                              help="Override: gain change in dB.")
-    drift_parser.add_argument("--pitch-semitones", type=int, default=None,
-                              help="Override: pitch shift (labels kept -> concept drift).")
-    drift_parser.add_argument("--lowpass-hz", type=float, default=None,
-                              help="Override: low-pass cutoff frequency.")
-    drift_parser.add_argument("--samples", type=non_negative_int, default=200,
-                              help="Clips per set, 0 = all (default: 200).")
-    drift_parser.add_argument("--p-value", type=positive_float, default=0.05,
-                              help="Per-feature KS p-value threshold (default: 0.05).")
-    drift_parser.add_argument("--share-threshold", type=positive_float, default=0.3,
-                              help="Alert when this share of features drifted (default: 0.3).")
-    drift_parser.add_argument("--max-accuracy-drop", type=positive_float, default=0.1,
-                              help="Tolerated accuracy drop before performance drift (default: 0.1).")
-    drift_parser.add_argument("--model", type=Path, default=None,
-                              help="Keras model (.keras) to evaluate on drifted labelled data.")
-    drift_parser.add_argument("--output-dir", type=Path, default=Path("reports/drift"),
-                              help="Report directory (default: reports/drift).")
-    drift_parser.add_argument("--fail-on-drift", action="store_true",
-                              help="Exit with code 2 when a drift alert is raised.")
+    drift_parser.add_argument(
+        "--noise-snr-db",
+        type=float,
+        default=None,
+        help="Override: add white noise at this SNR (dB).",
+    )
+    drift_parser.add_argument(
+        "--gain-db", type=float, default=None, help="Override: gain change in dB."
+    )
+    drift_parser.add_argument(
+        "--pitch-semitones",
+        type=int,
+        default=None,
+        help="Override: pitch shift (labels kept -> concept drift).",
+    )
+    drift_parser.add_argument(
+        "--lowpass-hz", type=float, default=None, help="Override: low-pass cutoff frequency."
+    )
+    drift_parser.add_argument(
+        "--samples",
+        type=non_negative_int,
+        default=200,
+        help="Clips per set, 0 = all (default: 200).",
+    )
+    drift_parser.add_argument(
+        "--p-value",
+        type=positive_float,
+        default=0.05,
+        help="Per-feature KS p-value threshold (default: 0.05).",
+    )
+    drift_parser.add_argument(
+        "--share-threshold",
+        type=positive_float,
+        default=0.3,
+        help="Alert when this share of features drifted (default: 0.3).",
+    )
+    drift_parser.add_argument(
+        "--max-accuracy-drop",
+        type=positive_float,
+        default=0.1,
+        help="Tolerated accuracy drop before performance drift (default: 0.1).",
+    )
+    model_options = drift_parser.add_mutually_exclusive_group()
+    model_options.add_argument(
+        "--model",
+        type=Path,
+        default=None,
+        help="Keras model (.keras) to evaluate on drifted labelled data.",
+    )
+    model_options.add_argument(
+        "--registry-model", action="store_true", help="Evaluate the configured MLflow champion."
+    )
+    drift_parser.add_argument(
+        "--output-dir",
+        type=Path,
+        default=Path("reports/drift"),
+        help="Report directory (default: reports/drift).",
+    )
+    drift_parser.add_argument(
+        "--fail-on-drift",
+        action="store_true",
+        help="Exit with code 2 when a drift alert is raised.",
+    )
 
     return parser
 
@@ -632,6 +672,7 @@ def run_drift_command(args: argparse.Namespace, config: MusicaConfig) -> None:
         scenario,
         output_dir=args.output_dir,
         model_path=args.model,
+        registry_model=args.registry_model,
         n_samples=args.samples,
         p_value_threshold=args.p_value,
         share_threshold=args.share_threshold,
@@ -686,10 +727,7 @@ def run_generate_wav(args: argparse.Namespace, config: MusicaConfig) -> None:
         random_seed=args.seed,
     )
     renderer = generated[0].renderer if generated else args.renderer
-    print(
-        f"Generated {len(generated)} WAV files in {args.output_dir} "
-        f"using {renderer}"
-    )
+    print(f"Generated {len(generated)} WAV files in {args.output_dir} using {renderer}")
     if not args.no_manifest:
         manifest_path = args.manifest_path or args.output_dir / "manifest.csv"
         write_generated_audio_manifest(generated, manifest_path)
@@ -745,9 +783,7 @@ def run_download_assets(args: argparse.Namespace, config: MusicaConfig) -> None:
 
     if not args.skip_noises:
         sources = (
-            noise_sources_from_urls(args.noise_url)
-            if args.noise_url
-            else DEFAULT_INTERNET_NOISES
+            noise_sources_from_urls(args.noise_url) if args.noise_url else DEFAULT_INTERNET_NOISES
         )
         downloaded_noises = download_noise_wavs(
             args.noise_output_dir,
@@ -755,10 +791,7 @@ def run_download_assets(args: argparse.Namespace, config: MusicaConfig) -> None:
             overwrite=args.overwrite,
             manifest_path=args.noise_manifest_path,
         )
-        print(
-            f"Downloaded {len(downloaded_noises)} noise WAV files "
-            f"in {args.noise_output_dir}"
-        )
+        print(f"Downloaded {len(downloaded_noises)} noise WAV files in {args.noise_output_dir}")
 
 
 def run_augment_noise(args: argparse.Namespace, config: MusicaConfig) -> None:
@@ -849,10 +882,7 @@ def run_setup_env(args: argparse.Namespace, config: MusicaConfig) -> None:
         print(f"  SKIP FluidSynth: found at {fluidsynth_path}")
     else:
         print("  TODO FluidSynth: not found on PATH")
-        print(
-            "       install one of: "
-            + " OR ".join(SETUP_ENV_COMMANDS[target_platform])
-        )
+        print("       install one of: " + " OR ".join(SETUP_ENV_COMMANDS[target_platform]))
 
     if args.plan_only:
         print("  PLAN assets: would ensure SoundFont and noise WAV files")
@@ -914,15 +944,21 @@ def run_setup_env(args: argparse.Namespace, config: MusicaConfig) -> None:
             )
             print(f"Wrote manifest to {result.manifest_path}")
         else:
-            print(f"  SKIP clean chord WAV files: {result.wav_count} already in {result.dataset_dir}")
+            print(
+                f"  SKIP clean chord WAV files: {result.wav_count} already in {result.dataset_dir}"
+            )
         if result.noisy_generated_count:
             print(
                 f"  DONE noisy chord WAV files: generated {result.noisy_generated_count} "
                 f"in {result.noisy_output_dir}"
             )
         else:
-            noisy_count = len(list_wav_files(result.noisy_output_dir)) if result.noisy_output_dir else 0
-            print(f"  SKIP noisy chord WAV files: {noisy_count} already in {result.noisy_output_dir}")
+            noisy_count = (
+                len(list_wav_files(result.noisy_output_dir)) if result.noisy_output_dir else 0
+            )
+            print(
+                f"  SKIP noisy chord WAV files: {noisy_count} already in {result.noisy_output_dir}"
+            )
         if result.realistic_generated_count:
             print(
                 f"  DONE realistic chord WAV files: generated {result.realistic_generated_count} "
@@ -931,7 +967,8 @@ def run_setup_env(args: argparse.Namespace, config: MusicaConfig) -> None:
         else:
             realistic_count = (
                 len(list_wav_files(result.realistic_output_dir))
-                if result.realistic_output_dir else 0
+                if result.realistic_output_dir
+                else 0
             )
             print(
                 f"  SKIP realistic chord WAV files: {realistic_count} "

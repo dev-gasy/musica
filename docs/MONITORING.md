@@ -34,7 +34,9 @@ Chaque ligne est un objet JSON :
 ```python
 from musica.observability import configure_json_logging, log_event
 
-configure_json_logging("INFO")                     # stdout ; passer stream=open("logs/musica.log", "a") pour un fichier
+configure_json_logging(
+    "INFO"
+)  # stdout ; passer stream=open("logs/musica.log", "a") pour un fichier
 log_event("training", "train_started", epochs=30)
 log_event("drift", "drift_detected", level=30, feature="rms", score=0.31)
 ```
@@ -50,20 +52,7 @@ pendant la requête et le renvoie dans la réponse. Dans Grafana/Loki : `{job="m
 
 ## Métriques
 
-Brancher sur l'API (bloc API) :
-
-```python
-from fastapi import FastAPI
-from musica.observability import instrument, record_prediction, set_model_info
-
-app = FastAPI()
-instrument(app)                                   # middleware + GET /metrics
-set_model_info("chord-cnn", version="3", stage="Production")   # au chargement du modèle
-
-# dans le handler /predict
-record_prediction(label, confidence=p, model_version="3",
-                  audio_duration_s=dur, audio_rms=rms)
-```
+L’API conteneurisée expose directement `/metrics`. Après une prédiction, la réponse et les logs partagent le même `request_id`.
 
 | Métrique | Type | Usage |
 |---|---|---|
@@ -77,8 +66,8 @@ record_prediction(label, confidence=p, model_version="3",
 | `musica_prediction_confidence` | Histogram | distribution de la confiance |
 | `musica_input_audio_duration_seconds`, `musica_input_audio_rms`, `musica_input_feature_mean{feature}` | Histogram | distribution des entrées |
 | `musica_model_info{name,version,stage}`, `musica_model_loaded` | Info/Gauge | version du modèle servie |
-| `musica_model_accuracy{model_version}` | Gauge | performance si labels disponibles |
-| `musica_drift_score{feature}` | Gauge | publié par le bloc drift (`get_metrics().drift_score.labels(feature=…).set(v)`) |
+| `musica_model_accuracy{model_version}` | Gauge | accuracy du jeu de test labellisé issue du run MLflow du modèle servi |
+| `musica_drift_score{feature}` | Gauge | statistique KS du dernier rapport JSON. L’alerte reprend la décision du rapport. |
 
 Les routes sont étiquetées par leur gabarit (`/items/{id}`) pour éviter l'explosion de cardinalité.
 
@@ -95,9 +84,7 @@ docker compose -f docker-compose.monitoring.yml up -d
 
 Mot de passe Grafana : variable `GF_ADMIN_PASSWORD` (défaut `admin`, usage local uniquement ; à définir dans `.env`, jamais commité).
 
-L'API est scrapée sur `api:8000` (même réseau docker `musica`, à déclarer `external: true` dans le compose de l'API)
-ou `host.docker.internal:8000` si elle tourne sur l'hôte. Pour les logs : soit l'API écrit dans `./logs/*.log`,
-soit son conteneur porte le label `logging=promtail` (stdout collecté via le socket docker).
+Prometheus collecte `host.docker.internal:8000`. Démarrez l’API sur le port hôte 8000. Le Compose API monte `reports/drift` en lecture seule et ajoute le label `logging=promtail` pour la collecte des journaux JSON par Loki.
 
 ## Alertes
 

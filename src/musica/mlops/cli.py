@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 from pathlib import Path
 
 from musica.config import MusicaConfig
 from musica.logging import configure_logging
 from musica.mlops.pipeline import PROJECT_ROOT, run_pipeline
-from musica.mlops.registry import CHAMPION, ModelRegistry
+from musica.mlops.registry import CHAMPION, GUITARSET_MODEL_NAME, ModelRegistry
+from musica.observability.logging import configure_json_logging, log_event
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,20 +38,21 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def registry_for(args: argparse.Namespace) -> ModelRegistry:
+def registry_for(args: argparse.Namespace, *, guitarset: bool = False) -> ModelRegistry:
     from musica.mlops.tracking import configure_mlflow
 
     configure_mlflow()
-    return ModelRegistry(name=args.model_name) if args.model_name else ModelRegistry()
+    name = args.model_name or (GUITARSET_MODEL_NAME if guitarset else None)
+    return ModelRegistry(name=name) if name else ModelRegistry()
 
 
 def run(args: argparse.Namespace) -> int:
     if args.command in {"pipeline", "retrain"}:
         config = MusicaConfig.load(args.config)
         if args.command == "retrain":
-            config = config.model_copy(update={
-                "training": config.training.model_copy(update={"force_retrain": True})
-            })
+            config = config.model_copy(
+                update={"training": config.training.model_copy(update={"force_retrain": True})}
+            )
         result = run_pipeline(
             config,
             PROJECT_ROOT,
@@ -58,12 +61,22 @@ def run(args: argparse.Namespace) -> int:
             promote=not args.no_promote,
             force_promote=args.force_promote,
             run_name=args.command,
-            registry=registry_for(args) if not args.no_register else None,
+            registry=registry_for(args, guitarset=config.include_guitarset)
+            if not args.no_register
+            else None,
         )
         for r in result.candidates:
             m = r["metrics"]
-            print(f"{r['name']:8s} val_f1={m['val_f1_macro']:.4f} test_f1={m['test_f1_macro']:.4f} "
-                  f"test_acc={m['test_accuracy']:.4f} overfit_gap={m['overfit_gap']:.4f}")
+            print(
+                f"{r['name']:8s} val_f1={m['val_f1_macro']:.4f} test_f1={m['test_f1_macro']:.4f} "
+                f"test_acc={m['test_accuracy']:.4f} overfit_gap={m['overfit_gap']:.4f}"
+            )
+            if config.include_guitarset:
+                print(
+                    f"  GuitarSet: val_f1={m['val_guitarset_f1_macro']:.4f}, "
+                    f"test_f1={m['test_guitarset_f1_macro']:.4f}, "
+                    f"test_acc={m['test_guitarset_accuracy']:.4f}"
+                )
         print(f"Meilleur modele: {result.best['name']} (run {result.best['run_id']})")
         if result.registered_version is not None:
             state = "promu champion" if result.promoted else "NON promu (gate)"
@@ -80,17 +93,27 @@ def run(args: argparse.Namespace) -> int:
     elif args.command == "versions":
         for v in registry.versions():
             aliases = ",".join(v.aliases) or "-"
-            print(f"v{v.version:<3d} run={v.run_id} aliases={aliases} "
-                  f"model={v.tags.get('model_name', '?')}")
+            print(
+                f"v{v.version:<3d} run={v.run_id} aliases={aliases} "
+                f"model={v.tags.get('model_name', '?')}"
+            )
     return 0
 
 
 def main(argv: list[str] | None = None) -> None:
     configure_logging()
+    configure_json_logging(stream=sys.stderr)
     args = build_parser().parse_args(argv)
     try:
         raise SystemExit(run(args))
     except (FileNotFoundError, RuntimeError, ValueError) as error:
+        log_event(
+            "mlops",
+            "command_failed",
+            level=logging.ERROR,
+            command=args.command,
+            error_type=type(error).__name__,
+        )
         print(f"musica-mlops: error: {error}", file=sys.stderr)
         raise SystemExit(1) from error
 

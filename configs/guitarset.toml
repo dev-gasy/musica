@@ -1,0 +1,9 @@
+[general]
+seed = 0
+
+[dataset]
+include_guitarset = true
+
+[training]
+epochs = 8
+batch_size = 64

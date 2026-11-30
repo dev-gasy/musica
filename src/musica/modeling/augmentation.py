@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 from collections.abc import Iterable
+from pathlib import Path
 
 import numpy as np
 
+from musica.data.guitarset import guitarset_player
 from musica.logging import logger
 from musica.modeling.constants import QUALITIES, ROOTS
 
@@ -16,10 +18,10 @@ class TranspositionAugmenter:
         self.n_qualities = n_qualities
 
     def augment(
-            self,
-            x: np.ndarray,
-            y: np.ndarray,
-            shifts: Iterable[int] = range(12),
+        self,
+        x: np.ndarray,
+        y: np.ndarray,
+        shifts: Iterable[int] = range(12),
     ) -> tuple[np.ndarray, np.ndarray]:
         x_aug = []
         y_aug = []
@@ -43,3 +45,14 @@ class TranspositionAugmenter:
             augmented_x.shape[0],
         )
         return augmented_x, augmented_y
+
+
+def balanced_domain_weights(paths: list[Path]) -> np.ndarray | None:
+    """Give GuitarSet and synthetic clips equal weight after transposition."""
+    guitar = np.array([guitarset_player(path) is not None for path in paths])
+    n_real = int(guitar.sum())
+    n_total = len(guitar)
+    if n_real == 0 or n_real == n_total:
+        return None
+    weights = np.where(guitar, n_total / (2 * n_real), n_total / (2 * (n_total - n_real)))
+    return np.tile(weights.astype(np.float32), len(ROOTS))

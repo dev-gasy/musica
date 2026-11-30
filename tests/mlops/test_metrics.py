@@ -13,7 +13,12 @@ def test_compute_metrics_perfect_and_wrong():
     assert m.accuracy == 1.0 and m.f1_macro == 1.0 and m.top3_accuracy == 1.0
     wrong = np.roll(np.eye(4), 1, axis=1)
     assert compute_metrics(y, wrong).accuracy == 0.0
-    assert set(m.prefixed("val")) == {"val_accuracy", "val_f1_macro", "val_top3_accuracy", "val_log_loss"}
+    assert set(m.prefixed("val")) == {
+        "val_accuracy",
+        "val_f1_macro",
+        "val_top3_accuracy",
+        "val_log_loss",
+    }
 
 
 def test_compute_metrics_rejects_shape_mismatch():
@@ -48,8 +53,14 @@ def test_pool_features_shape():
         pool_features(np.ones((5, 12)))
 
 
-@pytest.mark.parametrize("new,champ,force,expected", [
-    (0.8, None, False, True), (0.8, 0.9, False, False), (0.9, 0.9, False, True), (0.1, 0.9, True, True),
-])
+@pytest.mark.parametrize(
+    "new,champ,force,expected",
+    [
+        (0.8, None, False, True),
+        (0.8, 0.9, False, False),
+        (0.9, 0.9, False, True),
+        (0.1, 0.9, True, True),
+    ],
+)
 def test_promotion_gate(new, champ, force, expected):
     assert should_promote(new, champ, force) is expected

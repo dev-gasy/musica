@@ -23,22 +23,25 @@ ESC50_SOURCE = "esc50_noises"
 
 
 def run_extraction(
-        project_root: Path,
-        raw_dir: Path = Path("data/raw"),
-        policy: RetryPolicy = RetryPolicy(),
-        include_remote: bool = True,
+    project_root: Path,
+    raw_dir: Path = Path("data/raw"),
+    policy: RetryPolicy = RetryPolicy(),
+    include_remote: bool = True,
 ) -> list[IngestionRecord]:
     store = RawStore(project_root / raw_dir)
     logger.info("extraction.start raw_dir={}", store.raw_dir)
     records = ingest_local_files(
         (project_root / "assets" / "recorded").glob("*.wav"), RECORDED_SOURCE, store
     )
-    if include_remote:
-        for noise in DEFAULT_INTERNET_NOISES:
+    for noise in DEFAULT_INTERNET_NOISES:
+        filename = f"{noise.name}.wav"
+        bundled = project_root / "assets" / "noises" / "internet" / filename
+        if bundled.is_file():
+            records.extend(ingest_local_files([bundled], ESC50_SOURCE, store))
+        elif include_remote:
             try:
-                records.append(fetch_url(noise.url, ESC50_SOURCE, store, f"{noise.name}.wav", policy))
+                records.append(fetch_url(noise.url, ESC50_SOURCE, store, filename, policy))
             except ExtractionError:
-                # Already logged and recorded as failed; other sources keep going.
-                continue
+                continue  # The failure is already in the ingestion log.
     logger.info("extraction.end records={}", len(records))
     return records

@@ -40,40 +40,49 @@ class AudioBootstrapResult:
 
 
 def ensure_training_audio_dataset(
-        config: MusicaConfig,
-        project_root: Path,
-        *,
-        renderer: str | None = None,
-        max_files: int | None = None,
-        force: bool = False,
-        include_derived: bool = False,
+    config: MusicaConfig,
+    project_root: Path,
+    *,
+    renderer: str | None = None,
+    max_files: int | None = None,
+    force: bool = False,
+    include_derived: bool = False,
+    recorded_source_dir: Path | None = None,
 ) -> AudioBootstrapResult:
     """Generate clean chord WAV files when the configured dataset is empty."""
     dataset_dir = config.resolve_path(project_root, config.dataset_dir)
     output_dir = config.resolve_path(project_root, config.clean_output_dir)
     noisy_output_dir = config.resolve_path(project_root, config.noisy_output_dir)
     realistic_output_dir = config.resolve_path(project_root, config.realistic_output_dir)
-    recorded_source_dir = project_root / "assets" / "recorded"
+    recorded_source_dir = recorded_source_dir or project_root / "assets" / "recorded"
     recorded_dir = config.resolve_path(project_root, config.recorded_audio_dir)
     recorded_copied_count = sync_recorded_assets(recorded_source_dir, recorded_dir)
 
     clean_wavs = list_wav_files(output_dir) if output_dir.exists() else []
     if clean_wavs and not force:
-        noisy_generated_count = ensure_noisy_wavs(
-            config,
-            project_root,
-            output_dir,
-            noisy_output_dir,
-            max_files=max_files,
-            force=force,
-        ) if include_derived else 0
-        realistic_generated_count = ensure_realistic_wavs(
-            config,
-            output_dir,
-            realistic_output_dir,
-            max_files=max_files,
-            force=force,
-        ) if include_derived else 0
+        noisy_generated_count = (
+            ensure_noisy_wavs(
+                config,
+                project_root,
+                output_dir,
+                noisy_output_dir,
+                max_files=max_files,
+                force=force,
+            )
+            if include_derived
+            else 0
+        )
+        realistic_generated_count = (
+            ensure_realistic_wavs(
+                config,
+                output_dir,
+                realistic_output_dir,
+                max_files=max_files,
+                force=force,
+            )
+            if include_derived
+            else 0
+        )
         wav_count = len(list_wav_files(dataset_dir)) if dataset_dir.exists() else len(clean_wavs)
         return AudioBootstrapResult(
             dataset_dir=dataset_dir,
@@ -112,21 +121,29 @@ def ensure_training_audio_dataset(
     )
     manifest_path = output_dir / "manifest.csv"
     write_generated_audio_manifest(generated, manifest_path)
-    noisy_generated_count = ensure_noisy_wavs(
-        config,
-        project_root,
-        output_dir,
-        noisy_output_dir,
-        max_files=max_files,
-        force=force,
-    ) if include_derived else 0
-    realistic_generated_count = ensure_realistic_wavs(
-        config,
-        output_dir,
-        realistic_output_dir,
-        max_files=max_files,
-        force=force,
-    ) if include_derived else 0
+    noisy_generated_count = (
+        ensure_noisy_wavs(
+            config,
+            project_root,
+            output_dir,
+            noisy_output_dir,
+            max_files=max_files,
+            force=force,
+        )
+        if include_derived
+        else 0
+    )
+    realistic_generated_count = (
+        ensure_realistic_wavs(
+            config,
+            output_dir,
+            realistic_output_dir,
+            max_files=max_files,
+            force=force,
+        )
+        if include_derived
+        else 0
+    )
     wav_count = len(list_wav_files(dataset_dir)) if dataset_dir.exists() else len(generated)
     resolved_renderer = generated[0].renderer if generated else renderer or config.renderer
 
@@ -172,13 +189,13 @@ def recorded_file_is_current(source_path: Path, target_path: Path) -> bool:
 
 
 def ensure_noisy_wavs(
-        config: MusicaConfig,
-        project_root: Path,
-        clean_output_dir: Path,
-        noisy_output_dir: Path,
-        *,
-        max_files: int | None,
-        force: bool,
+    config: MusicaConfig,
+    project_root: Path,
+    clean_output_dir: Path,
+    noisy_output_dir: Path,
+    *,
+    max_files: int | None,
+    force: bool,
 ) -> int:
     existing_wavs = list_wav_files(noisy_output_dir) if noisy_output_dir.exists() else []
     if existing_wavs and not force:
@@ -198,12 +215,12 @@ def ensure_noisy_wavs(
 
 
 def ensure_realistic_wavs(
-        config: MusicaConfig,
-        clean_output_dir: Path,
-        realistic_output_dir: Path,
-        *,
-        max_files: int | None,
-        force: bool,
+    config: MusicaConfig,
+    clean_output_dir: Path,
+    realistic_output_dir: Path,
+    *,
+    max_files: int | None,
+    force: bool,
 ) -> int:
     existing_wavs = list_wav_files(realistic_output_dir) if realistic_output_dir.exists() else []
     if existing_wavs and not force:

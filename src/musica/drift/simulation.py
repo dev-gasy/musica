@@ -44,10 +44,10 @@ SCENARIOS: dict[str, DriftScenario] = {
 
 
 def apply_drift(
-        audio: np.ndarray,
-        sample_rate: int,
-        scenario: DriftScenario,
-        rng: np.random.Generator | None = None,
+    audio: np.ndarray,
+    sample_rate: int,
+    scenario: DriftScenario,
+    rng: np.random.Generator | None = None,
 ) -> np.ndarray:
     """Return a perturbed mono copy of ``audio``."""
     rng = rng or np.random.default_rng(0)

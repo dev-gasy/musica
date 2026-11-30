@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 from collections.abc import Iterable
+from pathlib import Path
 from typing import Any
 
 from prometheus_client import (
@@ -81,13 +83,23 @@ class MetricsRegistry:
         )
         self.model_info = Info("musica_model", "Served model", registry=r)
         self.model_loaded = Gauge(
-            "musica_model_loaded", "1 if a model is loaded", ["model_name", "model_version"], registry=r
+            "musica_model_loaded",
+            "1 if a model is loaded",
+            ["model_name", "model_version"],
+            registry=r,
         )
         self.accuracy = Gauge(
-            "musica_model_accuracy", "Accuracy on labelled feedback", ["model_version"], registry=r
+            "musica_model_accuracy",
+            "Accuracy on the labelled test split for the served model",
+            ["model_version"],
+            registry=r,
         )
         self.drift_score = Gauge(
             "musica_drift_score", "Latest drift score per feature", ["feature"], registry=r
+        )
+
+        self.drift_alert = Gauge(
+            "musica_drift_alert", "Alert status from the latest drift report", registry=r
         )
 
     def render(self) -> bytes:
@@ -192,8 +204,12 @@ class PrometheusMiddleware:
             route = _route_template(scope)
             m.errors.labels(route=route, kind=type(exc).__name__).inc()
             log_event(
-                "api", "request_error", str(exc), level=logging.ERROR,
-                method=method, route=route, error_type=type(exc).__name__,
+                "api",
+                "request_error",
+                level=logging.ERROR,
+                method=method,
+                route=route,
+                error_type=type(exc).__name__,
             )
             raise
         finally:
@@ -206,16 +222,22 @@ class PrometheusMiddleware:
             if code >= 500:
                 m.errors.labels(route=route, kind="http_5xx").inc()
             log_event(
-                "api", "http_request",
+                "api",
+                "http_request",
                 level=logging.WARNING if code >= 500 else logging.INFO,
-                method=method, route=route, status=code,
+                method=method,
+                route=route,
+                status=code,
                 duration_ms=round(elapsed * 1000, 2),
             )
             _REQUEST_ID.reset(token)
 
 
 def instrument(
-    app: Any, metrics: MetricsRegistry | None = None, metrics_path: str = "/metrics"
+    app: Any,
+    metrics: MetricsRegistry | None = None,
+    metrics_path: str = "/metrics",
+    drift_dir: Path | None = None,
 ) -> Any:
     """Attach middleware and a ``/metrics`` endpoint to a FastAPI app."""
     m = metrics or get_metrics()
@@ -224,6 +246,28 @@ def instrument(
     from starlette.responses import Response
 
     async def metrics_endpoint() -> Response:
+        if drift_dir is not None:
+            latest = max(
+                drift_dir.glob("drift_*.json"),
+                key=lambda path: path.stat().st_mtime_ns,
+                default=None,
+            )
+            if latest is not None:
+                try:
+                    report = json.loads(latest.read_text(encoding="utf-8"))
+                    scores = {
+                        row["column"]: float(row["statistic"])
+                        for row in report["data_drift"]["columns"]
+                    }
+                    m.drift_score.clear()
+                    for feature, score in scores.items():
+                        m.drift_score.labels(feature=feature).set(score)
+                    m.drift_alert.set(int(report["alert"]))
+                except (OSError, ValueError, TypeError, KeyError) as exc:
+                    log_event("monitoring", "drift_report_error", error_type=type(exc).__name__)
+            else:
+                m.drift_score.clear()
+                m.drift_alert.set(0)
         return Response(m.render(), media_type=CONTENT_TYPE_LATEST)
 
     app.add_api_route(metrics_path, metrics_endpoint, methods=["GET"], include_in_schema=False)

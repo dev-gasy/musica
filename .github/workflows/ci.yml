@@ -25,11 +25,11 @@ jobs:
         with:
           enable-cache: true
       - run: uv python install ${{ env.PYTHON_VERSION }}
-      - run: uv sync --extra dev
+      - run: uv sync --locked --python ${{ env.PYTHON_VERSION }} --extra dev --extra serving --extra monitoring --extra drift
       - name: Ruff check
-        run: uv run ruff check --output-format=github .
+        run: uv run --no-sync ruff check --output-format=github .
       - name: Ruff format (check)
-        run: uv run ruff format --check .
+        run: uv run --no-sync ruff format --check .
 
   test:
     name: Tests + coverage (quality gate)
@@ -42,14 +42,14 @@ jobs:
         with:
           enable-cache: true
       - run: uv python install ${{ env.PYTHON_VERSION }}
-      - run: uv sync --extra dev
+      - run: uv sync --locked --python ${{ env.PYTHON_VERSION }} --extra dev --extra serving --extra monitoring --extra drift
       - name: Pytest with coverage
         env:
           MLFLOW_TRACKING_URI: sqlite:///ci-mlflow.db
         run: |
-          uv run coverage run -m pytest -q --junitxml=reports/junit.xml
-          uv run coverage xml -o reports/coverage.xml
-          uv run coverage report   # fails under [tool.coverage.report].fail_under
+          uv run --no-sync coverage run -m pytest -q --junitxml=reports/junit.xml
+          uv run --no-sync coverage xml -o reports/coverage.xml
+          uv run --no-sync coverage report   # fails under [tool.coverage.report].fail_under
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -74,14 +74,16 @@ jobs:
           tags: musica-api:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Smoke test /health
+      - name: Smoke test with a fixture model
         run: |
-          docker run -d --name musica-smoke -p ${API_PORT}:${API_PORT} musica-api:ci
-          for i in $(seq 1 30); do
-            if curl -fsS "http://localhost:${API_PORT}/health"; then echo; echo "healthy"; exit 0; fi
-            sleep 2
-          done
-          echo "Service did not become healthy"; docker logs musica-smoke; exit 1
+          docker run -d --name musica-smoke -p ${API_PORT}:${API_PORT} \
+            -v "${{ github.workspace }}/.github/scripts/start-smoke-api.sh:/smoke.sh:ro" \
+            --entrypoint /bin/sh musica-api:ci /smoke.sh
+          bash .github/scripts/check-api.sh "http://localhost:${API_PORT}" || {
+            docker logs musica-smoke
+            exit 1
+          }
+          curl -fsS "http://localhost:${API_PORT}/metrics" | grep '^musica_predictions_total{'
       - name: Stop container
         if: always()
         run: docker rm -f musica-smoke || true
@@ -114,6 +116,7 @@ jobs:
     env:
       HAS_WEBHOOK: ${{ secrets.DEPLOY_WEBHOOK_URL != '' }}
     steps:
+      - uses: actions/checkout@v4
       - name: Deploy via webhook (if configured)
         if: env.HAS_WEBHOOK == 'true'
         env:
@@ -126,17 +129,20 @@ jobs:
         if: env.HAS_WEBHOOK != 'true'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker run -d --name musica-test -p ${API_PORT}:${API_PORT} ${IMAGE_NAME}:${GITHUB_SHA}
-          for i in $(seq 1 30); do
-            curl -fsS "http://localhost:${API_PORT}/health" && exit 0
-            sleep 2
-          done
-          docker logs musica-test; exit 1
-      - name: Post-deploy health check
-        if: ${{ vars.TEST_ENV_URL != '' }}
+          docker run -d --name musica-test -p ${API_PORT}:${API_PORT} \
+            -v "${{ github.workspace }}/.github/scripts/start-smoke-api.sh:/smoke.sh:ro" \
+            --entrypoint /bin/sh ${IMAGE_NAME}:${GITHUB_SHA} /smoke.sh
+          bash .github/scripts/check-api.sh "http://localhost:${API_PORT}" || {
+            docker logs musica-test
+            exit 1
+          }
+      - name: Verify prediction in the remote environment
+        if: env.HAS_WEBHOOK == 'true'
+        env:
+          TEST_ENV_URL: ${{ vars.TEST_ENV_URL }}
         run: |
-          for i in $(seq 1 30); do
-            curl -fsS "${{ vars.TEST_ENV_URL }}/health" && exit 0
-            sleep 5
-          done
-          exit 1
+          : "${TEST_ENV_URL:?Configure TEST_ENV_URL for remote deployment verification}"
+          bash .github/scripts/check-api.sh "$TEST_ENV_URL"
+      - name: Stop temporary test service
+        if: always() && env.HAS_WEBHOOK != 'true'
+        run: docker rm -f musica-test || true

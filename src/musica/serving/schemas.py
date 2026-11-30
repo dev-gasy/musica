@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from typing import Annotated, Literal
+
+from pydantic import BaseModel, Field, StringConstraints
 
 
 class ModelInfo(BaseModel):
@@ -35,3 +37,22 @@ class ErrorResponse(BaseModel):
     error: str
     detail: str
     request_id: str | None = None
+
+
+class AssistantQuestion(BaseModel):
+    question: Annotated[str, StringConstraints(strip_whitespace=True)] = Field(
+        min_length=3, max_length=500
+    )
+
+
+class AssistantSource(BaseModel):
+    id: int
+    document: str
+    title: str
+    excerpt: str
+
+
+class AssistantResponse(BaseModel):
+    answer: str
+    mode: Literal["rag", "retrieval", "abstention"]
+    sources: list[AssistantSource]

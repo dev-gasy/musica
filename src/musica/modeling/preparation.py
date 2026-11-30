@@ -11,10 +11,12 @@ from musica.modeling.features import FeatureExtractor
 from musica.modeling.training import PreparedData
 
 
-def prepare_data(config: MusicaConfig, project_root: Path | None = None) -> PreparedData:
+def prepare_data(
+    config: MusicaConfig, project_root: Path | None = None, *, validated: bool = False
+) -> PreparedData:
     logger.info("Preparation des donnees")
     dataset = ChordDataset(config, project_root=project_root).discover()
-    split = dataset.split()
+    split = dataset.validated_split() if validated else dataset.split()
     extractor = FeatureExtractor(config, dataset, project_root=project_root)
     logger.info("Extraction du train")
     x_train, y_train = extractor.load_features(split.train_paths, split_name="train")

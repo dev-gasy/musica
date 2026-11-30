@@ -80,3 +80,63 @@ uv run python main.py
 uv run musica build-manifest
 uv run pytest
 ```
+
+## Démonstration MLOps
+
+Depuis un checkout propre, installez Python 3.12 ou 3.13, [uv](https://docs.astral.sh/uv/)
+et Docker Compose. Le pipeline local utilise SQLite et enregistre les artefacts dans
+le répertoire de travail. Le premier entraînement génère les audios dérivés et peut durer plusieurs minutes.
+
+```bash
+uv sync --locked --extra dev --extra serving --extra monitoring --extra drift
+uv run --no-sync musica-mlops pipeline
+uv run --no-sync musica-mlops versions
+uv run --no-sync uvicorn musica.serving.app:get_app --factory --port 8000
+```
+
+Depuis un autre terminal, envoyez un extrait WAV et consultez les métriques.
+
+```bash
+curl -fsS -F 'file=@examples/G_maj.wav;type=audio/wav' http://localhost:8000/predict
+curl -fsS http://localhost:8000/metrics
+uv run --no-sync musica drift --scenario none --samples 30
+uv run --no-sync musica drift --scenario combined --samples 30 --registry-model
+```
+
+Pour servir le champion dans Docker, entraînez le modèle avec le [serveur MLflow](docs/MLFLOW.md#6-serveur-mlflow--postgresql--minio) plutôt qu’avec SQLite. Copiez
+`.env.example` dans `.env` et définissez `MLFLOW_TRACKING_URI=http://host.docker.internal:5001`.
+Lancez `docker compose up -d --build` puis ouvrez Grafana après avoir démarré
+la [pile de monitoring](docs/MONITORING.md). Configurez le webhook GitHub et l’URL
+de vérification pour un [déploiement automatique distant](docs/CICD.md).
+
+Réentraînez avec `uv run --no-sync musica-mlops retrain`, puis revenez à une version
+antérieure avec `uv run --no-sync musica-mlops rollback`. Après modification de
+l’alias, redémarrez l’API et contrôlez la version sur `/model`.
+
+```bash
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
+uv run --no-sync coverage run -m pytest -q
+uv run --no-sync coverage report
+```
+
+## Livrables du TP
+
+- [Rapport technique Word](docs/exports/MUSICA_RAPPORT_TECHNIQUE.docx)
+- [Présentation PowerPoint](docs/exports/MUSICA_PRESENTATION_TP.pptx)
+- [Démonstration vidéo de trois minutes](docs/exports/MUSICA_DEMONSTRATION_TP.mp4)
+- [Rapport de la simulation de dérive](docs/exports/MUSICA_RAPPORT_DERIVE.html)
+
+## Assistant documentaire RAG
+
+`POST /assistant` répond aux questions sur les prédictions, MLflow et la dérive
+en citant les extraits consultés. La recherche fonctionne hors ligne et la
+sélection par un LLM local s’active avec Ollama.
+[Configuration et évaluation de l’assistant](docs/RAG.md).
+
+## Entraînement sur des accords réellement joués
+
+Le profil GuitarSet ajoute des prises de guitare acoustique et sépare les
+guitaristes entre entraînement, validation et test. Il compare le CNN et la
+régression enrichis à une régression entraînée uniquement sur le synthétique.
+[Reproduire l’expérience GuitarSet](docs/GUITARSET.md).

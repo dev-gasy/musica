@@ -114,19 +114,17 @@ class RawStore:
             return [IngestionRecord(**json.loads(line)) for line in handle if line.strip()]
 
     def known_hashes(self, source: str) -> set[str]:
-        return {
-            r.sha256 for r in self.read_log() if r.source == source and r.status == "ok"
-        }
+        return {r.sha256 for r in self.read_log() if r.source == source and r.status == "ok"}
 
 
 def fetch_url(
-        url: str,
-        source: str,
-        store: RawStore,
-        filename: str | None = None,
-        policy: RetryPolicy = RetryPolicy(),
-        opener: Opener = default_opener,
-        sleep: Callable[[float], None] = time.sleep,
+    url: str,
+    source: str,
+    store: RawStore,
+    filename: str | None = None,
+    policy: RetryPolicy = RetryPolicy(),
+    opener: Opener = default_opener,
+    sleep: Callable[[float], None] = time.sleep,
 ) -> IngestionRecord:
     """Download ``url`` into the raw store, retrying transient failures."""
     name = filename or Path(url.split("?")[0]).name or sha256_bytes(url.encode())[:12]
@@ -152,38 +150,46 @@ def fetch_url(
                 attempts=attempt,
                 ingested_at=utc_now(),
             )
-            logger.info("extraction.stored source={} path={} sha256={}", source, destination, record.sha256)
+            logger.info(
+                "extraction.stored source={} path={} sha256={}", source, destination, record.sha256
+            )
             return store.record(record)
         except Exception as error:  # noqa: BLE001 - classified below
             last_error = error
             retryable = is_retryable(error)
             logger.warning(
                 "extraction.error source={} url={} attempt={} retryable={} error={}",
-                source, url, attempt, retryable, error,
+                source,
+                url,
+                attempt,
+                retryable,
+                error,
             )
             if not retryable or attempt == policy.max_attempts:
                 break
             sleep(policy.delay(attempt))
 
-    store.record(IngestionRecord(
-        source=source,
-        origin=url,
-        raw_path="",
-        sha256="",
-        size_bytes=0,
-        status="failed",
-        attempts=attempt,
-        ingested_at=utc_now(),
-        error=repr(last_error),
-    ))
+    store.record(
+        IngestionRecord(
+            source=source,
+            origin=url,
+            raw_path="",
+            sha256="",
+            size_bytes=0,
+            status="failed",
+            attempts=attempt,
+            ingested_at=utc_now(),
+            error=repr(last_error),
+        )
+    )
     logger.error("extraction.failed source={} url={} error={}", source, url, last_error)
     raise ExtractionError(f"Could not extract {url}: {last_error}") from last_error
 
 
 def ingest_local_files(
-        files: Iterable[Path],
-        source: str,
-        store: RawStore,
+    files: Iterable[Path],
+    source: str,
+    store: RawStore,
 ) -> list[IngestionRecord]:
     """Copy local files (e.g. recorded takes) into the raw store with lineage."""
     records: list[IngestionRecord] = []
@@ -196,29 +202,37 @@ def ingest_local_files(
             destination = destination_dir / path.name
             if not destination.exists() or sha256_file(destination) != digest:
                 shutil.copy2(path, destination)
-            records.append(store.record(IngestionRecord(
-                source=source,
-                origin=str(path),
-                raw_path=str(destination),
-                sha256=digest,
-                size_bytes=path.stat().st_size,
-                status="ok",
-                attempts=1,
-                ingested_at=utc_now(),
-            )))
+            records.append(
+                store.record(
+                    IngestionRecord(
+                        source=source,
+                        origin=str(path),
+                        raw_path=str(destination),
+                        sha256=digest,
+                        size_bytes=path.stat().st_size,
+                        status="ok",
+                        attempts=1,
+                        ingested_at=utc_now(),
+                    )
+                )
+            )
         except OSError as error:
             logger.error("extraction.local_error source={} path={} error={}", source, path, error)
-            records.append(store.record(IngestionRecord(
-                source=source,
-                origin=str(path),
-                raw_path="",
-                sha256="",
-                size_bytes=0,
-                status="failed",
-                attempts=1,
-                ingested_at=utc_now(),
-                error=repr(error),
-            )))
+            records.append(
+                store.record(
+                    IngestionRecord(
+                        source=source,
+                        origin=str(path),
+                        raw_path="",
+                        sha256="",
+                        size_bytes=0,
+                        status="failed",
+                        attempts=1,
+                        ingested_at=utc_now(),
+                        error=repr(error),
+                    )
+                )
+            )
     logger.info(
         "extraction.local_done source={} ok={} failed={}",
         source,

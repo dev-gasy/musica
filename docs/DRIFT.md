@@ -7,16 +7,13 @@ Module : `src/musica/drift/` — commande : `musica drift`.
 | Type | Ce qui change | Comment on le détecte ici |
 |---|---|---|
 | **Data drift** | P(X) : distribution des entrées (volume, bruit, timbre, bande passante) | Test KS par feature + rapport Evidently `DataDriftPreset` |
-| **Concept drift** | P(y\|X) : la relation entrée → label | Scénario `pitch` (audio transposé, labels d'origine conservés), ou perte de performance sans data drift |
+| **Concept drift** | P(y\|X) : la relation entrée → label | Le scénario `pitch` simule une incohérence contrôlée entre l’audio transposé et les labels conservés. Une baisse de performance sans dérive d’entrée détectée est un indice à examiner. |
 | **Performance drift** | L'accuracy du modèle sur des données labellisées récentes | Écart d'accuracy référence / récent > `--max-accuracy-drop` |
 
 ## Démarche (exigences du TP)
 
-1. **Jeu de référence** : clips du split *train* (`ChordDataset.split()`, seed de la config), résumés en 19 features tabulaires
-   (`rms`, `peak`, `zero_crossing_rate`, `spectral_centroid/bandwidth/rolloff/flatness`, `chroma_00..11`).
-2. **Jeu récent** : clips du split *test* (jamais vus à l'entraînement), auxquels on applique une **dérive simulée contrôlée**
-   (`drift/simulation.py`, qui réutilise `augmentation.noise.mix_at_snr`, `augmentation.realism.apply_gain`
-   et `augmentation.transpose.pitch_shift_audio`) :
+1. **Jeu de référence** : prises réelles du jeu de test après validation et séparation par origine. Chaque clip est résumé en 19 caractéristiques (volume, spectre et chroma).
+2. **Jeu récent simulé** : les mêmes prises avec une perturbation contrôlée. Cette comparaison isole l’effet du scénario. Le témoin `none` compare les prises à elles-mêmes. Une surveillance réelle demanderait un lot indépendant acquis plus récemment.
 
    | Scénario | Perturbation |
    |---|---|
@@ -41,11 +38,11 @@ Module : `src/musica/drift/` — commande : `musica drift`.
 ## Utilisation
 
 ```bash
-uv sync --extra dev --extra drift
+uv sync --locked --extra dev --extra drift
 uv run musica drift --scenario none
-uv run musica drift --scenario combined
+uv run musica drift --scenario combined --registry-model
 uv run musica drift --scenario noise --model logs/models/<signature>/best_model.keras
-uv run musica drift --scenario pitch --model logs/models/<signature>/best_model.keras
+uv run musica drift --scenario pitch --registry-model
 uv run musica drift --scenario gain --gain-db -30 --share-threshold 0.2 --fail-on-drift
 uv run pytest tests/drift
 ```
@@ -58,7 +55,7 @@ avec `performance_drift` si l'accuracy chute de plus de 10 points. `pitch` → `
 | Diagnostic | Action |
 |---|---|
 | Data drift sans perte de performance | Surveiller ; vérifier la chaîne d'acquisition (gain, micro). Pas de réentraînement immédiat. |
-| Data drift + performance drift | **Réentraîner** en ajoutant aux données d'entraînement des exemples couvrant la nouvelle distribution : `musica augment-noise`, `musica augment-realistic` (gain, filtrage, réverbération), puis `python main.py` ; comparer le nouveau run au modèle en production dans MLflow avant de le promouvoir. |
+| Data drift + performance drift | **Réentraîner** en ajoutant aux données d'entraînement des exemples couvrant la nouvelle distribution : `musica augment-noise`, `musica augment-realistic` (gain, filtrage, réverbération), puis `uv run musica-mlops retrain` ; comparer le nouveau run au modèle en production dans MLflow avant de le promouvoir. |
 | Dérive d'amplitude seule (`rms`, `peak`) | Normaliser le niveau (RMS/peak) avant l'extraction des features : correction peu coûteuse, sans réentraînement. |
 | Concept drift (relation entrée → label) | Relabelliser un échantillon récent, mettre à jour le jeu de référence, réentraîner (augmentation par transposition `musica augment-transpose`) et revalider. |
 | Après correction | Relancer `musica drift` sur le nouveau modèle et le nouveau jeu de référence ; l'alerte doit disparaître. |

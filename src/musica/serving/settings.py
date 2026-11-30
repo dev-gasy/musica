@@ -27,3 +27,13 @@ class ServingSettings:
         default_factory=lambda: int(_env("MUSICA_MAX_UPLOAD_BYTES", str(5 * 1024 * 1024)))
     )
     top_k: int = field(default_factory=lambda: int(_env("MUSICA_TOP_K", "3")))
+    drift_dir: Path = field(default_factory=lambda: Path(_env("MUSICA_DRIFT_DIR", "reports/drift")))
+    assistant_corpus: Path = field(
+        default_factory=lambda: Path(_env("MUSICA_ASSISTANT_CORPUS", "docs/RAG_CORPUS.md"))
+    )
+    ollama_url: str = field(
+        default_factory=lambda: _env("MUSICA_OLLAMA_URL", "http://127.0.0.1:11434")
+    )
+    assistant_model: str = field(
+        default_factory=lambda: os.environ.get("MUSICA_ASSISTANT_MODEL", "")
+    )

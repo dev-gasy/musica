@@ -14,10 +14,10 @@ from musica.modeling.features import FeatureExtractor
 
 class ChordPredictor:
     def __init__(
-            self,
-            config: MusicaConfig,
-            extractor: FeatureExtractor,
-            labels: list[str],
+        self,
+        config: MusicaConfig,
+        extractor: FeatureExtractor,
+        labels: list[str],
     ) -> None:
         self.config = config
         self.extractor = extractor
@@ -29,10 +29,9 @@ class ChordPredictor:
         logger.info("Prediction de l'audio: {}", path)
         features = self.extractor.audio_features(path)
         probabilities = model.predict(features[np.newaxis, ...], verbose=0)[0]
-        top_indices = np.argsort(probabilities)[-self.config.top_k:][::-1]
+        top_indices = np.argsort(probabilities)[-self.config.top_k :][::-1]
         return [
-            (self.labels[int(index)], float(probabilities[int(index)]))
-            for index in top_indices
+            (self.labels[int(index)], float(probabilities[int(index)])) for index in top_indices
         ]
 
     def default_audio_path(self) -> Path:

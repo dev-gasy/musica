@@ -52,14 +52,14 @@ class DriftResult:
 
 
 def detect_drift(
-        reference: Any,
-        current: Any,
-        *,
-        columns: list[str] | None = None,
-        p_value_threshold: float = 0.05,
-        share_threshold: float = 0.3,
-        html_path: Path | None = None,
-        use_evidently: bool = True,
+    reference: Any,
+    current: Any,
+    *,
+    columns: list[str] | None = None,
+    p_value_threshold: float = 0.05,
+    share_threshold: float = 0.3,
+    html_path: Path | None = None,
+    use_evidently: bool = True,
 ) -> DriftResult:
     """Compare two DataFrames column by column.
 
@@ -73,7 +73,8 @@ def detect_drift(
     if not 0 < share_threshold <= 1:
         raise ValueError("share_threshold must be in (0, 1]")
     columns = columns or [
-        c for c in reference.columns
+        c
+        for c in reference.columns
         if c in current.columns and np.issubdtype(reference[c].dtype, np.number)
     ]
     results = []
@@ -81,14 +82,16 @@ def detect_drift(
         ref = reference[column].to_numpy(dtype=float)
         cur = current[column].to_numpy(dtype=float)
         stat, p_value = ks_2samp(ref, cur)
-        results.append(ColumnDrift(
-            column=column,
-            statistic=float(stat),
-            p_value=float(p_value),
-            drifted=bool(p_value < p_value_threshold),
-            reference_mean=float(np.mean(ref)),
-            current_mean=float(np.mean(cur)),
-        ))
+        results.append(
+            ColumnDrift(
+                column=column,
+                statistic=float(stat),
+                p_value=float(p_value),
+                drifted=bool(p_value < p_value_threshold),
+                reference_mean=float(np.mean(ref)),
+                current_mean=float(np.mean(cur)),
+            )
+        )
 
     evidently = None
     if use_evidently:

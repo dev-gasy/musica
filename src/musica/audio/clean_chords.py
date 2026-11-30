@@ -16,7 +16,9 @@ def main() -> None:
     parser.add_argument("--duration", type=float, default=config.chord_duration)
     parser.add_argument("--sample-rate", type=int, default=config.chord_sample_rate)
     parser.add_argument("--soundfont", type=Path, default=config.soundfont_path)
-    parser.add_argument("--renderer", choices=("auto", "fluidsynth", "pretty-midi"), default=config.renderer)
+    parser.add_argument(
+        "--renderer", choices=("auto", "fluidsynth", "pretty-midi"), default=config.renderer
+    )
     parser.add_argument("--max-files", type=int)
     parser.add_argument("--manifest-path", type=Path)
     args = parser.parse_args()

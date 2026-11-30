@@ -1,6 +1,6 @@
 # MLflow tracking server: PostgreSQL (backend store) + MinIO (artifact store).
-# Usage: docker compose -f docker-compose.mlflow.yml --env-file configs/mlflow.env up -d
-# UI: http://localhost:5000   MinIO console: http://localhost:9001
+# Usage: docker compose -f docker-compose.mlflow.yml --env-file configs/mlflow.env up -d --build
+# UI: http://localhost:5001   MinIO console: http://localhost:9001
 services:
   postgres:
     image: postgres:16-alpine
@@ -15,7 +15,9 @@ services:
       retries: 10
 
   minio:
-    image: minio/minio:latest
+    build:
+      context: ./docker/minio
+      target: server
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID:-minio}
@@ -28,7 +30,9 @@ services:
       retries: 10
 
   minio-init:
-    image: minio/mc:latest
+    build:
+      context: ./docker/minio
+      target: client
     depends_on:
       minio: {condition: service_healthy}
     environment:
@@ -58,7 +62,7 @@ services:
       --backend-store-uri postgresql://${POSTGRES_USER:-mlflow}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-mlflow}
       --artifacts-destination s3://${MLFLOW_BUCKET:-mlflow}
       --serve-artifacts
-    ports: ["5000:5000"]
+    ports: ["${MLFLOW_PORT:-5001}:5000"]
 
 volumes:
   mlflow-postgres:

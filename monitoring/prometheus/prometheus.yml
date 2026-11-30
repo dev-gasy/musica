@@ -15,10 +15,7 @@ scrape_configs:
     static_configs:
       - targets: ["localhost:9090"]
 
-  # musica API (FastAPI + musica.observability.instrument). `api:8000` when the
-  # API runs on the shared `musica` docker network, host.docker.internal:8000
-  # when it runs on the host (one of the two will be reported down: expected).
   - job_name: musica-api
     metrics_path: /metrics
     static_configs:
-      - targets: ["api:8000", "host.docker.internal:8000"]
+      - targets: ["host.docker.internal:8000"]

@@ -20,7 +20,14 @@ from musica.data.validation import (
     validate_catalog,
 )
 
-GOOD = {"sample_rate": 22050, "channels": 1, "duration": 2.0, "rms": 0.1, "peak": 0.8, "clip_ratio": 0.0}
+GOOD = {
+    "sample_rate": 22050,
+    "channels": 1,
+    "duration": 2.0,
+    "rms": 0.1,
+    "peak": 0.8,
+    "clip_ratio": 0.0,
+}
 
 
 def fake_stats(overrides=None):
@@ -33,15 +40,19 @@ def fake_stats(overrides=None):
                 raise value
             return {**GOOD, **value}
         return dict(GOOD)
+
     return reader
 
 
-@pytest.mark.parametrize("name,group", [
-    ("C_maj_take001.wav", "C_maj_take001"),
-    ("C_maj_take001_noise-rain_snr10.wav", "C_maj_take001"),
-    ("C_maj_take001_real_v002.wav", "C_maj_take001"),
-    ("D_maj_from_C_maj_take001.wav", "C_maj_take001"),
-])
+@pytest.mark.parametrize(
+    "name,group",
+    [
+        ("C_maj_take001.wav", "C_maj_take001"),
+        ("C_maj_take001_noise-rain_snr10.wav", "C_maj_take001"),
+        ("C_maj_take001_real_v002.wav", "C_maj_take001"),
+        ("D_maj_from_C_maj_take001.wav", "C_maj_take001"),
+    ],
+)
 def test_origin_group(name, group):
     assert origin_group(Path(name)) == group
 
@@ -52,11 +63,16 @@ def test_kind_from_path():
 
 
 def test_prepare_catalog_drops_missing_and_outliers():
-    paths = [Path(f"clean/{n}") for n in ("C_maj_a.wav", "D_min_b.wav", "E_dim_c.wav", "Bb_maj_d.wav", "X_foo_e.wav")]
-    reader = fake_stats({
-        "D_min_b.wav": OSError("corrupt"),
-        "E_dim_c.wav": {"rms": 0.0},  # silence
-    })
+    paths = [
+        Path(f"clean/{n}")
+        for n in ("C_maj_a.wav", "D_min_b.wav", "E_dim_c.wav", "Bb_maj_d.wav", "X_foo_e.wav")
+    ]
+    reader = fake_stats(
+        {
+            "D_min_b.wav": OSError("corrupt"),
+            "E_dim_c.wav": {"rms": 0.0},  # silence
+        }
+    )
     df, report = prepare_catalog(paths, stats_reader=reader)
     assert report.total == 5
     assert report.dropped_missing == 2  # unreadable + unknown label

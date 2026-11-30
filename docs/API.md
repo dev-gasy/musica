@@ -20,6 +20,7 @@ La version utilisée est exposée par `/health`, `/model` et dans chaque répons
 | GET | `/model` | `name`, `version`, `source` (`registry`/`local`), `n_labels` |
 | POST | `/predict?top_k=N` | multipart `file` = extrait `.wav` → accord prédit + top-k |
 | GET | `/docs` | Swagger UI |
+| GET | `/metrics` | Métriques Prometheus |
 
 Chaque réponse porte un en-tête `X-Request-ID` (repris de la requête s'il est fourni).
 
@@ -51,7 +52,7 @@ uv sync --extra serving --extra dev
 uv run uvicorn musica.serving.app:get_app --factory --port 8000
 ```
 ```bash
-curl -F "file=@examples/C_maj.wav;type=audio/wav" "http://localhost:8000/predict?top_k=3"
+curl -F "file=@examples/G_maj.wav;type=audio/wav" "http://localhost:8000/predict?top_k=3"
 ```
 
 ## Docker Compose
@@ -61,10 +62,17 @@ cp .env.example .env
 ```bash
 docker compose up --build api
 ```
-Le conteneur monte `./models`, `./mlflow.db` et `./mlruns` en lecture seule ; healthcheck sur `/health`.
+Le conteneur monte `./models` et `./reports/drift` en lecture seule. Pour utiliser le registre, renseignez dans `.env` une URI MLflow joignable depuis le conteneur. Si le serveur MLflow local écoute sur le port 5000, utilisez `http://host.docker.internal:5000`. Le healthcheck vérifie qu’un modèle est chargé.
 
 ## Tests
 ```bash
 uv run --extra serving --extra dev pytest tests/serving -q
 ```
 Le modèle et l'extraction de features sont mockés (injection via `create_app(model_factory=..., feature_fn=...)`).
+
+## Assistant documentaire
+
+`POST /assistant` reçoit un objet JSON avec le champ `question` et renvoie
+`answer`, `sources` et `mode`. En mode `retrieval`, `sources[].excerpt` contient les résultats de recherche.
+En mode `rag`, `answer` restitue les extraits sélectionnés.
+[Configuration, contrôles et évaluation](RAG.md).

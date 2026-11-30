@@ -19,10 +19,10 @@ PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
 
 def run_pipeline(
-        project_root: Path | None = None,
-        *,
-        config_path: Path | None = None,
-        config: MusicaConfig | None = None,
+    project_root: Path | None = None,
+    *,
+    config_path: Path | None = None,
+    config: MusicaConfig | None = None,
 ) -> None:
     configure_logging()
     root = PROJECT_ROOT if project_root is None else project_root

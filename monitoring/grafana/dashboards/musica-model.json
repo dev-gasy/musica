@@ -76,7 +76,7 @@
     {
       "id": 13,
       "type": "stat",
-      "title": "Accuracy (feedback)",
+      "title": "Accuracy (test labellisé)",
       "datasource": {
         "type": "prometheus",
         "uid": "prometheus"

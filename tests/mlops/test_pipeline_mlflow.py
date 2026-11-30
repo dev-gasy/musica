@@ -12,6 +12,7 @@ from musica.mlops.registry import CHAMPION, PREVIOUS, ModelRegistry
 
 class WeakCandidate(LogRegCandidate):
     """Heavily regularised baseline, expected to lose the comparison."""
+
     name = "logreg_weak"
 
     def fit(self, prepared):

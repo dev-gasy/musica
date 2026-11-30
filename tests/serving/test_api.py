@@ -69,7 +69,12 @@ def test_health_ok_exposes_version():
 def test_model_endpoint():
     with make_client() as c:
         r = c.get("/model")
-    assert r.json() == {"name": "musica-chords", "version": "7", "source": "registry", "n_labels": 3}
+    assert r.json() == {
+        "name": "musica-chords",
+        "version": "7",
+        "source": "registry",
+        "n_labels": 3,
+    }
 
 
 def test_predict_success():
@@ -96,8 +101,11 @@ def test_predict_top_k_invalid():
 
 def test_request_id_propagated():
     with make_client() as c:
-        r = c.post("/predict", files={"file": ("a.wav", wav_bytes(), "audio/wav")},
-                   headers={"X-Request-ID": "abc"})
+        r = c.post(
+            "/predict",
+            files={"file": ("a.wav", wav_bytes(), "audio/wav")},
+            headers={"X-Request-ID": "abc"},
+        )
     assert r.headers["X-Request-ID"] == "abc" and r.json()["request_id"] == "abc"
 
 
@@ -173,7 +181,9 @@ def test_loader_falls_back_to_local(monkeypatch, tmp_path):
 def test_loader_raises_when_nothing(monkeypatch, tmp_path):
     from musica.serving import model_loader
 
-    monkeypatch.setattr(model_loader, "_load_from_registry", lambda _s: (_ for _ in ()).throw(RuntimeError()))
+    monkeypatch.setattr(
+        model_loader, "_load_from_registry", lambda _s: (_ for _ in ()).throw(RuntimeError())
+    )
     settings = ServingSettings(local_model_path=tmp_path / "missing.keras")
     with pytest.raises(ModelLoadError):
         model_loader.load_model(settings)
@@ -188,3 +198,27 @@ def test_decode_wav_stereo_to_mono():
     sf.write(buf, np.zeros((100, 2), dtype=np.float32), 8000, format="WAV")
     audio, sr = decode_wav(buf.getvalue())
     assert audio.shape == (100,) and sr == 8000
+
+
+def test_prediction_is_exported_to_prometheus(tmp_path):
+    import json
+
+    (tmp_path / "drift_combined.json").write_text(
+        json.dumps(
+            {"alert": True, "data_drift": {"columns": [{"column": "rms", "statistic": 0.8}]}}
+        )
+    )
+    app = create_app(
+        ServingSettings(drift_dir=tmp_path),
+        model_factory=lambda _: LoadedModel(
+            FakeKeras([0.1, 0.7, 0.2]), "musica-chords", "7", "registry", LABELS, 0.9
+        ),
+        feature_fn=lambda audio, sr: np.zeros((65, 12, 1), dtype=np.float32),
+    )
+    with TestClient(app) as client:
+        assert post(client).status_code == 200
+        metrics = client.get("/metrics").text
+    assert 'musica_predictions_total{label="C_min",model_version="7"} 1.0' in metrics
+    assert 'musica_model_accuracy{model_version="7"} 0.9' in metrics
+    assert 'musica_drift_score{feature="rms"} 0.8' in metrics
+    assert "musica_drift_alert 1.0" in metrics

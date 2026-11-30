@@ -22,10 +22,11 @@ except ImportError:  # pragma: no cover - older pandera
     import pandera as pa
 
 from musica.audio.manifest import ROOT_ALIASES, SUPPORTED_QUALITIES
+from musica.data.guitarset import guitarset_player
 from musica.logging import logger
 
 CANONICAL_ROOTS = sorted(set(ROOT_ALIASES.values()))
-KINDS = ("clean", "noisy", "realistic", "recorded", "transposed", "other")
+KINDS = ("clean", "noisy", "realistic", "recorded", "transposed", "guitarset", "other")
 
 _NOISE_SUFFIX = re.compile(r"_noise-.*$")
 _REAL_SUFFIX = re.compile(r"_real_v\d+$")
@@ -36,8 +37,8 @@ _FROM_PREFIX = re.compile(r"^.*?_from_")
 class QualityThresholds:
     min_duration: float = 0.25
     max_duration: float = 30.0
-    min_rms: float = 1e-4          # below = silence
-    max_clip_ratio: float = 0.01   # share of samples at |x| >= 0.999
+    min_rms: float = 1e-4  # below = silence
+    max_clip_ratio: float = 0.01  # share of samples at |x| >= 0.999
     min_sample_rate: int = 8000
 
 
@@ -49,6 +50,9 @@ def origin_group(path: Path) -> str:
     ``D_maj_from_C_maj_take001``       -> ``C_maj_take001``
     Keeping a whole group in a single split prevents data leakage.
     """
+    player = guitarset_player(path)
+    if player is not None:
+        return f"guitarset/{player}/{path.parent.name}"
     stem = path.stem
     stem = _FROM_PREFIX.sub("", stem)
     stem = _NOISE_SUFFIX.sub("", stem)
@@ -57,6 +61,8 @@ def origin_group(path: Path) -> str:
 
 
 def kind_from_path(path: Path) -> str:
+    if guitarset_player(path) is not None:
+        return "guitarset"
     if "_from_" in path.stem:
         return "transposed"
     for part in reversed(path.parts[:-1]):
@@ -83,7 +89,7 @@ def audio_stats(path: Path) -> dict[str, float]:
         "sample_rate": int(sample_rate),
         "channels": int(data.shape[1]),
         "duration": float(len(data) / sample_rate) if sample_rate else 0.0,
-        "rms": float(np.sqrt(np.mean(mono ** 2))) if mono.size else 0.0,
+        "rms": float(np.sqrt(np.mean(mono**2))) if mono.size else 0.0,
         "peak": float(np.max(np.abs(data))) if data.size else 0.0,
         "clip_ratio": float(np.mean(np.abs(data) >= 0.999)) if data.size else 0.0,
     }
@@ -108,10 +114,27 @@ def build_catalog(paths: Iterable[Path], stats_reader: StatsReader = audio_stats
             row.update(stats_reader(path))
         except Exception as error:  # noqa: BLE001 - unreadable file = missing values
             logger.warning("preparation.unreadable path={} error={}", path, error)
-            row.update({k: np.nan for k in ("sample_rate", "channels", "duration", "rms", "peak", "clip_ratio")})
+            row.update(
+                {
+                    k: np.nan
+                    for k in ("sample_rate", "channels", "duration", "rms", "peak", "clip_ratio")
+                }
+            )
         rows.append(row)
-    columns = ["path", "root_note", "quality", "label", "kind", "group",
-               "sample_rate", "channels", "duration", "rms", "peak", "clip_ratio"]
+    columns = [
+        "path",
+        "root_note",
+        "quality",
+        "label",
+        "kind",
+        "group",
+        "sample_rate",
+        "channels",
+        "duration",
+        "rms",
+        "peak",
+        "clip_ratio",
+    ]
     return pd.DataFrame(rows, columns=columns)
 
 
@@ -126,14 +149,16 @@ def catalog_schema(thresholds: QualityThresholds = QualityThresholds()) -> pa.Da
             "group": pa.Column(str, pa.Check.str_length(min_value=1)),
             "sample_rate": pa.Column(int, pa.Check.ge(thresholds.min_sample_rate), coerce=True),
             "channels": pa.Column(int, pa.Check.in_range(1, 8), coerce=True),
-            "duration": pa.Column(float, pa.Check.in_range(thresholds.min_duration, thresholds.max_duration)),
+            "duration": pa.Column(
+                float, pa.Check.in_range(thresholds.min_duration, thresholds.max_duration)
+            ),
             "rms": pa.Column(float, pa.Check.ge(thresholds.min_rms)),
             "peak": pa.Column(float, pa.Check.in_range(0.0, 1.0 + 1e-6)),
             "clip_ratio": pa.Column(float, pa.Check.le(thresholds.max_clip_ratio)),
         },
         checks=[
             pa.Check(
-                lambda df: (df["label"] == df["root_note"] + "_" + df["quality"]),
+                lambda df: df["label"] == df["root_note"] + "_" + df["quality"],
                 error="label must equal root_note_quality",
             ),
         ],
@@ -152,8 +177,8 @@ class CleaningReport:
 
 
 def clean_catalog(
-        catalog: pd.DataFrame,
-        thresholds: QualityThresholds = QualityThresholds(),
+    catalog: pd.DataFrame,
+    thresholds: QualityThresholds = QualityThresholds(),
 ) -> tuple[pd.DataFrame, CleaningReport]:
     total = len(catalog)
     df = catalog.dropna().copy()
@@ -183,8 +208,8 @@ def clean_catalog(
 
 
 def validate_catalog(
-        catalog: pd.DataFrame,
-        thresholds: QualityThresholds = QualityThresholds(),
+    catalog: pd.DataFrame,
+    thresholds: QualityThresholds = QualityThresholds(),
 ) -> pd.DataFrame:
     """Validate with Pandera; raises ``pandera.errors.SchemaErrors`` listing every failure."""
     validated = catalog_schema(thresholds).validate(catalog, lazy=True)
@@ -193,9 +218,9 @@ def validate_catalog(
 
 
 def prepare_catalog(
-        paths: Iterable[Path],
-        thresholds: QualityThresholds = QualityThresholds(),
-        stats_reader: StatsReader = audio_stats,
+    paths: Iterable[Path],
+    thresholds: QualityThresholds = QualityThresholds(),
+    stats_reader: StatsReader = audio_stats,
 ) -> tuple[pd.DataFrame, CleaningReport]:
     catalog = build_catalog(paths, stats_reader=stats_reader)
     cleaned, report = clean_catalog(catalog, thresholds)

@@ -14,6 +14,7 @@ from typing import Any
 from musica.logging import logger
 
 DEFAULT_MODEL_NAME = os.environ.get("MUSICA_MODEL_NAME", "musica-chords")
+GUITARSET_MODEL_NAME = "musica-chords-guitarset"
 CHAMPION = "champion"
 PREVIOUS = "previous"
 

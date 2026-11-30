@@ -33,8 +33,8 @@ Synthèse :
 2. **Description / objectif** : clips de 5 s de sons environnementaux (pluie, vagues, tic-tac d'horloge) mélangés aux accords à SNR contrôlé.
 3. **URL** : https://github.com/karolpiczak/ESC-50 ; fichiers via `https://raw.githubusercontent.com/karolpiczak/ESC-50/master/audio/<clip>.wav` (liste dans `musica.augmentation.noise.DEFAULT_INTERNET_NOISES`).
 4. **Format / volume** : WAV mono 44,1 kHz, 5 s ; jeu complet 2 000 clips / 50 classes, 3 clips utilisés ici.
-5. **Fréquence / accès** : jeu figé (pas de mise à jour) ; accès HTTP public sans authentification. L'extraction applique timeout, 3 tentatives avec backoff exponentiel sur erreurs réseau/5xx/429, aucune relance sur 4xx, et journalise chaque tentative.
-6. **Licence** : ESC-10 sous CC BY 3.0 (clips d'origine CC0/CC BY) ; attribution conservée dans `NoiseSource.attribution`.
+5. **Fréquence / accès** : jeu figé (pas de mise à jour) ; accès HTTP public sans authentification. Les trois fichiers sourcés sont aussi fournis dans le dépôt pour une ingestion hors ligne. Le téléchargement de secours applique timeout, 3 tentatives avec backoff exponentiel sur erreurs réseau/5xx/429, aucune relance sur 4xx, et journalise chaque tentative.
+6. **Licence** : [ESC-10 sous CC BY 3.0](https://github.com/karolpiczak/ESC-50/blob/master/LICENSE) (clips d'origine CC0/CC BY) ; attribution conservée dans `NoiseSource.attribution`.
 7. **Limites / biais** : peu de types de bruit, enregistrements amateurs hétérogènes ; ne couvre pas le bruit de foule, la réverbération de salle ou la compression.
 8. **Justification** : jeu de référence académique, licence ouverte, téléchargeable de façon reproductible.
 
@@ -45,7 +45,7 @@ Synthèse :
 3. **URL** : https://musical-artifacts.com/artifacts/738 ; stockée localement dans `assets/soundfonts/` (non versionnée).
 4. **Format / volume** : SF2, ~140 Mo, 128 programmes GM.
 5. **Fréquence / accès** : figée ; téléchargement manuel ou par `musica setup-env`.
-6. **Licence** : MIT.
+6. **Licence** : [MIT pour la banque FluidR3_GM](https://metadata.ftp-master.debian.org/changelogs/main/f/fluid-soundfont/fluid-soundfont_3.1-5.3_copyright).
 7. **Limites / biais** : timbres « General MIDI » plus propres qu'un instrument réel ; dépendance optionnelle (repli PrettyMIDI).
 8. **Justification** : licence permissive, qualité suffisante, standard de fait.
 
@@ -78,4 +78,15 @@ Synthèse :
 - **Stockage brut** : `data/raw/<source>/` (ignoré par Git) ; chaque fichier ingéré ou chaque échec ajoute une ligne à `data/raw/ingestion_log.jsonl` (source, origine, sha256, taille, statut, tentatives, horodatage UTC, erreur).
 - **Nettoyage** : fichiers illisibles et étiquettes inconnues = valeurs manquantes (supprimés) ; doublons supprimés ; aberrants supprimés (durée hors [0,25 ; 30] s, silence RMS < 1e-4, saturation > 1 % d'échantillons) ; chaque suppression est journalisée.
 - **Validation** : schéma Pandera strict (`catalog_schema`) : types, fondamentales/qualités autorisées, format du label et cohérence `label = root_note_quality`, plages de valeurs, unicité des chemins.
-- **Split sans fuite** : `group_split` répartit par *groupe d'origine* (toutes les variantes d'une prise restent dans le même split), stratifié par label, déterministe ; `assert_no_leakage` le vérifie. La standardisation est apprise sur le train uniquement (`fit_standardizer`).
+- **Split sans fuite** : `group_split` répartit par *groupe d'origine* (toutes les variantes d'une prise restent dans le même split), stratifié par label, déterministe ; `assert_no_leakage` le vérifie. La régression logistique ajuste son `StandardScaler` sur le train. Le CNN utilise les chromas normalisés par extrait.
+
+## GuitarSet 1.1.0
+
+1. **Source** · GuitarSet, Qingyang Xi, Rachel M. Bittner, Johan Pauwels, Xuzhou Ye et Juan P. Bello, Music and Audio Research Lab de NYU et collaborateurs.
+2. **Rôle** · Augmenter l’entraînement avec des accords réellement joués et évaluer Musica sur un guitariste indépendant. Le profil utilise les accompagnements acoustiques captés au microphone.
+3. **Accès** · [Archive officielle Zenodo et DOI 10.5281/zenodo.3371780](https://zenodo.org/records/3371780). Les archives retenues sont `annotation.zip` et `audio_mono-mic.zip`.
+4. **Données** · La publication décrit 360 enregistrements. Les JAMS donnent la durée, l’instant de départ et l’étiquette d’accord. Le profil retient 898 segments utilisables. Son manifeste associe chaque WAV à son guitariste, son enregistrement, son split, son étiquette et ses limites temporelles.
+5. **Mise à jour** · Version 1.1.0 figée. Le script vérifie les empreintes publiées par Zenodo avant l’usage des archives. Les archives et les WAV dérivés restent hors de Git.
+6. **Licence** · CC BY 4.0. Citer Xi et al., *GuitarSet: A Dataset for Guitar Transcription*, ISMIR 2018. Les clips Musica sont des extraits dérivés.
+7. **Limites** · Six guitaristes acoustiques et des grilles partagées entre les musiciens. Le test mesure le transfert à un guitariste tenu à l’écart. Il ne mesure pas le transfert à des compositions, instruments ou microphones distincts. Les annotations d’accords joués sont semi-automatiques. Aucun accord diminué n’a été retenu avec le filtre de triades.
+8. **Justification** · Les enregistrements et annotations temporelles apportent des variations de timbre, de doigté, d’attaque et de durée absentes du rendu MIDI.

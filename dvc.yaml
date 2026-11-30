@@ -1,10 +1,10 @@
-# Reproducible pipeline: `dvc repro` (raw WAV -> registered model in MLflow).
-# Raw data under audio/chords is versioned with `dvc add` (see docs/MLFLOW.md).
 stages:
   train:
-    cmd: uv run musica-mlops pipeline
+    cmd: uv run --no-sync musica-mlops pipeline
     deps:
-      - audio/chords
+      - assets/recorded
+      - assets/noises/internet
       - musica.toml
-      - src/musica/modeling
-      - src/musica/mlops
+      - pyproject.toml
+      - uv.lock
+      - src/musica

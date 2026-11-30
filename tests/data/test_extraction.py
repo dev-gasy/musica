@@ -32,8 +32,14 @@ def test_fetch_retries_transient_errors(tmp_path):
             raise URLError("down")
         return b"ok"
 
-    record = fetch_url("https://x/a.wav", "src", RawStore(tmp_path),
-                       policy=RetryPolicy(3, 1.0, 2.0), opener=flaky, sleep=delays.append)
+    record = fetch_url(
+        "https://x/a.wav",
+        "src",
+        RawStore(tmp_path),
+        policy=RetryPolicy(3, 1.0, 2.0),
+        opener=flaky,
+        sleep=delays.append,
+    )
     assert record.attempts == 3
     assert delays == [1.0, 2.0]
 
@@ -64,7 +70,9 @@ def test_fetch_does_not_retry_client_errors(tmp_path):
 
 def test_fetch_rejects_empty_payload(tmp_path):
     with pytest.raises(ExtractionError):
-        fetch_url("https://x/a.wav", "src", RawStore(tmp_path), policy=FAST, opener=lambda u, t: b"")
+        fetch_url(
+            "https://x/a.wav", "src", RawStore(tmp_path), policy=FAST, opener=lambda u, t: b""
+        )
 
 
 def test_retry_policy_validation():

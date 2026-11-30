@@ -45,9 +45,9 @@ class OverfittingReport:
 
 
 def compute_metrics(
-        y_true: np.ndarray,
-        proba: np.ndarray,
-        n_classes: int | None = None,
+    y_true: np.ndarray,
+    proba: np.ndarray,
+    n_classes: int | None = None,
 ) -> ClassificationMetrics:
     y_true = np.asarray(y_true)
     proba = np.asarray(proba, dtype=np.float64)
@@ -72,9 +72,9 @@ def normalize_proba(proba: np.ndarray, eps: float = 1e-7) -> np.ndarray:
 
 
 def overfitting_report(
-        train: ClassificationMetrics,
-        val: ClassificationMetrics,
-        threshold: float = OVERFITTING_THRESHOLD,
+    train: ClassificationMetrics,
+    val: ClassificationMetrics,
+    threshold: float = OVERFITTING_THRESHOLD,
 ) -> OverfittingReport:
     gap = train.accuracy - val.accuracy
     return OverfittingReport(
@@ -87,8 +87,8 @@ def overfitting_report(
 
 
 def select_best(
-        results: Sequence[Mapping[str, Any]],
-        metric: str = SELECTION_METRIC,
+    results: Sequence[Mapping[str, Any]],
+    metric: str = SELECTION_METRIC,
 ) -> Mapping[str, Any]:
     """Pick the best candidate on *validation* metrics (never on test, to avoid leakage).
 

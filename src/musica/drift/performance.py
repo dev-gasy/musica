@@ -23,11 +23,11 @@ class PerformanceDrift:
 
 
 def compare_performance(
-        y_ref: np.ndarray,
-        pred_ref: np.ndarray,
-        y_cur: np.ndarray,
-        pred_cur: np.ndarray,
-        max_accuracy_drop: float = 0.1,
+    y_ref: np.ndarray,
+    pred_ref: np.ndarray,
+    y_cur: np.ndarray,
+    pred_cur: np.ndarray,
+    max_accuracy_drop: float = 0.1,
 ) -> PerformanceDrift:
     ref_acc = float(np.mean(np.asarray(y_ref) == np.asarray(pred_ref)))
     cur_acc = float(np.mean(np.asarray(y_cur) == np.asarray(pred_cur)))
@@ -35,9 +35,9 @@ def compare_performance(
 
 
 def classify_drift(
-        data_drift: bool,
-        performance: PerformanceDrift | None,
-        label_shift: bool = False,
+    data_drift: bool,
+    performance: PerformanceDrift | None,
+    label_shift: bool = False,
 ) -> list[str]:
     """Name the drift kinds observed.
 
