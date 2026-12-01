@@ -3,7 +3,7 @@
 Ce document couvre les sections *Entraînement*, *Évaluation*, *MLflow* et *Versionnage* du TP,
 ainsi que les points 1 et 4 de la démonstration (pipeline reproductible, réentraînement et rollback).
 
-Code : `src/musica/mlops/` · CLI : `musica-mlops` · Tests : `tests/mlops/`.
+Code : `src/musica/mlops/` · CLI : `musica-mlops` · Tests : `tests/test_pipeline_mlflow.py`, `tests/test_mlops_metrics.py` et `tests/test_registry.py`.
 
 ## 1. Une commande : données brutes → modèle enregistré
 

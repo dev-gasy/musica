@@ -1,6 +1,6 @@
 # API de prédiction (FastAPI)
 
-Code : `src/musica/serving/` · Tests : `tests/serving/test_api.py`
+Code : `src/musica/serving/` · Tests : `tests/test_api.py`
 
 ## Chargement du modèle
 1. **MLflow Model Registry** : `models:/$MUSICA_MODEL_NAME@$MUSICA_MODEL_ALIAS`

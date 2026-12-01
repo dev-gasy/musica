@@ -41,7 +41,7 @@ La restitution extractive limite les affirmations inventées. Le choix des passa
 ## Évaluation
 
 ```bash
-uv run --no-sync pytest -q tests/serving/test_assistant.py
+uv run --no-sync pytest -q tests/test_assistant.py
 ```
 
 Le jeu de test couvre des questions de procédure et de métier, l’abstention hors sujet, une tentative d’injection, une référence inventée, une réponse vide du modèle et une panne Ollama.

@@ -116,7 +116,7 @@ def test_setup_env_plan_only_prints_steps_without_side_effects(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("musica.cli.shutil.which", lambda _name: None)
+    monkeypatch.setattr("musica.cli.commands.shutil.which", lambda _name: None)
     config = MusicaConfig(
         soundfont_path=Path("assets/soundfonts/FluidR3_GM.sf2"),
         noise_download_dir=Path("assets/noises/internet"),
@@ -153,21 +153,21 @@ def test_setup_env_skips_steps_that_are_already_done(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("musica.cli.shutil.which", lambda _name: "/usr/bin/fluidsynth")
+    monkeypatch.setattr("musica.cli.commands.shutil.which", lambda _name: "/usr/bin/fluidsynth")
     monkeypatch.setattr(
-        "musica.cli.download_soundfont",
+        "musica.cli.commands.download_soundfont",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(
             AssertionError("soundfont should not download")
         ),
     )
     monkeypatch.setattr(
-        "musica.cli.download_noise_wavs",
+        "musica.cli.commands.download_noise_wavs",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(
             AssertionError("noises should not download")
         ),
     )
     monkeypatch.setattr(
-        "musica.cli.ensure_training_audio_dataset",
+        "musica.cli.commands.ensure_training_audio_dataset",
         lambda config, project_root, **_kwargs: type(
             "Result",
             (),
@@ -224,17 +224,17 @@ def test_setup_env_warns_and_continues_when_soundfont_download_fails(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("musica.cli.shutil.which", lambda _name: "/usr/bin/fluidsynth")
+    monkeypatch.setattr("musica.cli.commands.shutil.which", lambda _name: "/usr/bin/fluidsynth")
     monkeypatch.setattr(
-        "musica.cli.download_soundfont",
+        "musica.cli.commands.download_soundfont",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("HTTP Error 403: Forbidden")),
     )
     monkeypatch.setattr(
-        "musica.cli.download_noise_wavs",
+        "musica.cli.commands.download_noise_wavs",
         lambda output_dir, **_kwargs: output_dir.mkdir(parents=True, exist_ok=True) or [object()],
     )
     monkeypatch.setattr(
-        "musica.cli.ensure_training_audio_dataset",
+        "musica.cli.commands.ensure_training_audio_dataset",
         lambda config, project_root, **_kwargs: type(
             "Result",
             (),
@@ -279,9 +279,9 @@ def test_setup_env_fails_when_fluidsynth_requires_missing_soundfont(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.chdir(tmp_path)
-    monkeypatch.setattr("musica.cli.shutil.which", lambda _name: "/usr/bin/fluidsynth")
+    monkeypatch.setattr("musica.cli.commands.shutil.which", lambda _name: "/usr/bin/fluidsynth")
     monkeypatch.setattr(
-        "musica.cli.download_soundfont",
+        "musica.cli.commands.download_soundfont",
         lambda *_args, **_kwargs: (_ for _ in ()).throw(OSError("HTTP Error 403: Forbidden")),
     )
     args = argparse.Namespace(
@@ -352,7 +352,7 @@ def test_download_soundfont_handler_creates_parent_and_downloads(
         calls.append((url, output_path))
         output_path.write_bytes(b"sf2")
 
-    monkeypatch.setattr("musica.cli.download_url", fake_download_url)
+    monkeypatch.setattr("musica.cli.commands.download_url", fake_download_url)
     output_path = tmp_path / "assets" / "soundfonts" / "FluidR3_GM.sf2"
     args = argparse.Namespace(
         output_path=output_path,
@@ -413,8 +413,8 @@ def test_download_assets_handler_downloads_soundfont_and_noises(
         output_dir.mkdir(parents=True, exist_ok=True)
         return [object()]
 
-    monkeypatch.setattr("musica.cli.download_soundfont", fake_download_soundfont)
-    monkeypatch.setattr("musica.cli.download_noise_wavs", fake_download_noise_wavs)
+    monkeypatch.setattr("musica.cli.commands.download_soundfont", fake_download_soundfont)
+    monkeypatch.setattr("musica.cli.commands.download_noise_wavs", fake_download_noise_wavs)
     soundfont_path = tmp_path / "assets" / "soundfonts" / "FluidR3_GM.sf2"
     noise_dir = tmp_path / "assets" / "noises"
     manifest_path = tmp_path / "assets" / "noises" / "manifest.csv"

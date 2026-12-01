@@ -10,8 +10,8 @@ services:
       - --config.file=/etc/prometheus/prometheus.yml
       - --storage.tsdb.retention.time=15d
     volumes:
-      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./monitoring/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - ./supervision/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./supervision/prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
       - prometheus-data:/prometheus
     ports: ["9090:9090"]
     extra_hosts: ["host.docker.internal:host-gateway"]
@@ -20,7 +20,7 @@ services:
   alertmanager:
     image: prom/alertmanager:v0.27.0
     volumes:
-      - ./monitoring/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - ./supervision/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
     ports: ["9093:9093"]
     networks: [musica]
 
@@ -28,7 +28,7 @@ services:
     image: grafana/loki:3.2.1
     command: -config.file=/etc/loki/config.yml
     volumes:
-      - ./monitoring/loki/loki-config.yml:/etc/loki/config.yml:ro
+      - ./supervision/loki/loki-config.yml:/etc/loki/config.yml:ro
       - loki-data:/loki
     ports: ["3100:3100"]
     networks: [musica]
@@ -37,7 +37,7 @@ services:
     image: grafana/promtail:3.2.1
     command: -config.file=/etc/promtail/config.yml
     volumes:
-      - ./monitoring/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+      - ./supervision/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
       - ./logs:/var/log/musica:ro
       - /var/run/docker.sock:/var/run/docker.sock:ro
     depends_on: [loki]
@@ -50,8 +50,8 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: ${GF_ADMIN_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: "false"
     volumes:
-      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - ./supervision/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./supervision/grafana/dashboards:/var/lib/grafana/dashboards:ro
       - grafana-data:/var/lib/grafana
     ports: ["3000:3000"]
     depends_on: [prometheus, loki]

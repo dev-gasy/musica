@@ -64,13 +64,19 @@ utilise PrettyMIDI.
 
 ## Structure
 
-- `src/musica/` : code Python.
-- `musica.toml` : chemins, paramètres audio, splits, modèle et augmentations.
-- `assets/noises/` : bruits WAV utilisés pour les augmentations.
-- `assets/recorded/` : enregistrements réels source.
-- `audio/chords/` : dataset local préparé par le setup.
-- `docs/` : guide pédagogique, setup détaillé, troubleshooting, images et exports.
-- `musica.ipynb` : démonstration.
+| Dossier ou fichier | Rôle |
+| --- | --- |
+| `src/musica/cli/` | Définition des arguments, exécution et dispatch des commandes `musica`. |
+| `src/musica/config.py`, `src/musica/config_sections.py`, `musica.toml` | Chargement du fichier TOML et validation Pydantic de ses sections. |
+| `src/musica/audio/`, `augmentation/` | Génération et lecture de l’audio, manifestes et augmentation WAV. |
+| `src/musica/data/` | Ingestion, validation et partitionnement des données. |
+| `src/musica/modeling/`, `workflows/` | Extraction de caractéristiques, modèles et orchestration de l’entraînement. |
+| `src/musica/mlops/`, `drift/` | Suivi MLflow, registre des modèles et mesure de la dérive. |
+| `src/musica/serving/`, `observability/` | API FastAPI, schémas de réponse Pydantic, journaux et métriques. |
+| `tests/` | Tests à plat, organisés par domaine dans les noms de fichiers. |
+| `assets/`, `audio/`, `data/` | Ressources audio, jeux de données préparés et données locales. |
+| `configs/`, `docker/`, `supervision/`, `.github/workflows/` | Configurations d’exécution, conteneurs, supervision et CI. |
+| `docs/`, `examples/`, `musica.ipynb` | Documentation, exemples et démonstration interactive. |
 
 ## Commandes courantes
 
