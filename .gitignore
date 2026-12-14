@@ -29,6 +29,7 @@ reports/drift/*
 # Local runtime configuration
 /.env
 /models/
+/delivery/
 
 # Temporary Office lock files
 ~$*

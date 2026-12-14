@@ -52,7 +52,8 @@ class FeatureConfig(ConfigSection):
 
 
 class PredictionConfig(ConfigSection):
-    top_k: AtLeastOneInt = 3
+    # Accepted for compatibility with older TOML files. Prediction always returns one chord.
+    top_k: AtLeastOneInt = 1
 
 
 class DatasetConfig(ConfigSection):

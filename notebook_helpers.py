@@ -14,6 +14,8 @@ import seaborn as sns
 from IPython.display import Markdown, display
 from sklearn.metrics import classification_report, confusion_matrix
 
+from musica.modeling.prediction import chord_name
+
 COLORS = {
     "blue": "#4C78A8",
     "teal": "#72B7B2",
@@ -525,56 +527,35 @@ def plot_error_analysis(labels: list[str], report: dict[str, Any], cm: np.ndarra
 
 def plot_example_predictions(predictor: Any, model: Any, dataset: Any, example_audio_files: list[Path]) -> list[
     tuple[str, str, str, float]]:
-    fig, axes = plt.subplots(
-        len(example_audio_files),
-        1,
-        figsize=(11, 3.2 * len(example_audio_files)),
-    )
-    axes = np.atleast_1d(axes)
-
-    prediction_summaries = []
-    for ax, audio_path in zip(axes, example_audio_files, strict=True):
-        predictions = predictor.predict(model, audio_path)
-        labels = [label for label, _ in predictions]
-        probabilities = [probability for _, probability in predictions]
-        expected_label = dataset.label_from_path(audio_path)
-        predicted_label = labels[0]
-        prediction_summaries.append(
-            (audio_path.name, expected_label, predicted_label, probabilities[0])
-        )
-        colors = [
-            COLORS["green"] if label == predicted_label else COLORS["blue"]
-            for label in labels
-        ]
-
-        ax.barh(labels[::-1], probabilities[::-1], color=colors[::-1])
-        ax.set_xlim(0, 1)
-        ax.set_xlabel("Probabilité")
-        ax.set_title(
-            f"{audio_path.name} | attendu: {expected_label} | prédit: {predicted_label}"
-        )
-        for index, probability in enumerate(probabilities[::-1]):
-            ax.text(min(probability + 0.02, 0.98), index, f"{probability:.3f}", va="center")
-
+    fig, ax = plt.subplots(figsize=(9, 1.2 + len(example_audio_files)))
+    fig.patch.set_facecolor("#102833")
+    ax.axis("off")
+    ax.set_xlim(0, 1)
+    ax.set_ylim(0, len(example_audio_files) + 1)
+    ax.text(0, len(example_audio_files) + 0.4, "MUSICA    /    ACCORDS IDENTIFIÉS",
+            color="#74E2C2", weight="bold", fontsize=13)
+    summaries = []
+    for i, path in enumerate(example_audio_files):
+        label, score = predictor.predict(model, path)
+        summaries.append((path.name, dataset.label_from_path(path), label, score))
+        y = len(example_audio_files) - i
+        ax.axhline(y, color="#31505C", linewidth=1)
+        ax.text(0, y - 0.5, f"Extrait {i + 1:02}", color="#BDD2DE", va="center", fontsize=14)
+        ax.text(0.35, y - 0.5, chord_name(label), color="white", va="center",
+                weight="bold", fontsize=22)
     plt.tight_layout()
     plt.show()
-    return prediction_summaries
+    return summaries
 
 
 def display_prediction_summary(prediction_summaries: list[tuple[str, str, str, float]]) -> None:
-    summary_text = "\n".join(
-        f"- `{name}` : attendu `{expected}`, prédit `{predicted}` avec {format_probability(probability)}"
-        for name, expected, predicted, probability in prediction_summaries
-    )
-    display(Markdown("Résumé des prédictions :\n" + summary_text))
+    correct = sum(expected == label for _, expected, label, _ in prediction_summaries)
+    display(Markdown(f"**{correct} accords correctement identifiés sur "
+                     f"{len(prediction_summaries)} extraits de démonstration.**"))
 
 
 def display_model_summary(model: Any) -> None:
     model.summary()
-
-
-def format_probability(value: float) -> str:
-    return f"{100 * value:.1f}%"
 
 
 def format_int(value: int) -> str:

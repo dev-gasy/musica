@@ -19,9 +19,6 @@ n_chroma = 12
 cache_features = true
 feature_cache_dir = "logs/features"
 
-[prediction]
-top_k = 3
-
 [dataset]
 dataset_dir = "audio/chords"
 recorded_audio_dir = "audio/chords/recorded"

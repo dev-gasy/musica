@@ -8,3 +8,5 @@
 !src/**
 !docs
 !docs/RAG_CORPUS.md
+!deployment
+!deployment/musica-chords-v1.keras

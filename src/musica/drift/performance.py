@@ -43,15 +43,15 @@ def classify_drift(
 
     - data_drift: P(X) moved (input feature distributions differ).
     - concept_drift: P(y|X) moved: the input->label relation changed
-      (e.g. pitch shifted audio relabelled to the new root, or performance
-      drops while inputs look unchanged).
+      (controlled pitch shift with unchanged labels). A drop in accuracy
+      alone cannot establish a change in the conditional distribution.
     - performance_drift: accuracy fell beyond the tolerated drop.
     """
     kinds = []
     if data_drift:
         kinds.append("data_drift")
     degraded = performance is not None and performance.degraded
-    if label_shift or (degraded and not data_drift):
+    if label_shift:
         kinds.append("concept_drift")
     if degraded:
         kinds.append("performance_drift")

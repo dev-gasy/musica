@@ -74,7 +74,7 @@ def test_main_pipeline_orchestrates_without_cli_args(monkeypatch, tmp_path: Path
         def predict(self, received_model, audio_path):
             assert received_model is model
             assert audio_path in example_paths
-            return [("C_maj", 0.75), ("D_min", 0.25)]
+            return "C_maj", 0.75
 
     monkeypatch.setattr(training.MusicaConfig, "load", lambda path: config)
     monkeypatch.setattr(
@@ -95,4 +95,5 @@ def test_main_pipeline_orchestrates_without_cli_args(monkeypatch, tmp_path: Path
     assert "Test accuracy : 0.9000" in output
     assert f"Audio exemple : {example_paths[0]}" in output
     assert f"Audio exemple : {example_paths[1]}" in output
-    assert "C_maj    0.750" in output
+    assert output.count("Accord identifié : C Maj") == 2
+    assert "75.0%" not in output

@@ -89,7 +89,8 @@ def test_performance_and_drift_types():
     assert perf.accuracy_drop == pytest.approx(0.5)
     assert perf.degraded
     assert classify_drift(True, perf) == ["data_drift", "performance_drift"]
-    assert classify_drift(False, perf) == ["concept_drift", "performance_drift"]
+    assert classify_drift(False, perf) == ["performance_drift"]
+    assert classify_drift(False, perf, label_shift=True) == ["concept_drift", "performance_drift"]
     assert classify_drift(True, None, label_shift=True) == ["data_drift", "concept_drift"]
     assert classify_drift(False, None) == ["no_drift"]
 

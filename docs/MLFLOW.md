@@ -42,7 +42,7 @@ Problème : classification multi-classe (36 accords = 12 fondamentales × maj/mi
 |---|---|
 | `accuracy` | lecture métier directe : part d'accords reconnus |
 | `f1_macro` | **métrique de sélection** : moyenne par classe, pénalise un modèle qui sacrifie les accords difficiles (dim) |
-| `top3_accuracy` | l'application montre les 3 meilleurs candidats au musicien |
+| `top3_accuracy` | diagnostic hors ligne uniquement, la reconnaissance retient un seul accord |
 | `log_loss` | calibration des probabilités affichées |
 
 Chaque métrique est loggée pour `train_`, `val_` et `test_`.

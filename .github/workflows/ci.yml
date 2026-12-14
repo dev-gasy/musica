@@ -43,6 +43,8 @@ jobs:
           enable-cache: true
       - run: uv python install ${{ env.PYTHON_VERSION }}
       - run: uv sync --locked --python ${{ env.PYTHON_VERSION }} --extra dev --extra serving --extra monitoring --extra drift
+      - name: Vérifier les deux modèles de démonstration
+        run: sha256sum --check deployment/SHA256SUMS
       - name: Pytest with coverage
         env:
           MLFLOW_TRACKING_URI: sqlite:///ci-mlflow.db
@@ -50,6 +52,10 @@ jobs:
           uv run --no-sync coverage run -m pytest -q --junitxml=reports/junit.xml
           uv run --no-sync coverage xml -o reports/coverage.xml
           uv run --no-sync coverage report   # fails under [tool.coverage.report].fail_under
+      - name: Contrôler le retour arrière via FastAPI
+        run: |
+          set -o pipefail
+          uv run --no-sync python scripts/demo_rollback.py | tee reports/rollback.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -74,11 +80,9 @@ jobs:
           tags: musica-api:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
-      - name: Smoke test with a fixture model
+      - name: Smoke test with the trained CNN
         run: |
-          docker run -d --name musica-smoke -p ${API_PORT}:${API_PORT} \
-            -v "${{ github.workspace }}/.github/scripts/start-smoke-api.sh:/smoke.sh:ro" \
-            --entrypoint /bin/sh musica-api:ci /smoke.sh
+          docker run -d --name musica-smoke -p ${API_PORT}:${API_PORT} musica-api:ci
           bash .github/scripts/check-api.sh "http://localhost:${API_PORT}" || {
             docker logs musica-smoke
             exit 1
@@ -129,9 +133,7 @@ jobs:
         if: env.HAS_WEBHOOK != 'true'
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          docker run -d --name musica-test -p ${API_PORT}:${API_PORT} \
-            -v "${{ github.workspace }}/.github/scripts/start-smoke-api.sh:/smoke.sh:ro" \
-            --entrypoint /bin/sh ${IMAGE_NAME}:${GITHUB_SHA} /smoke.sh
+          docker run -d --name musica-test -p ${API_PORT}:${API_PORT} ${IMAGE_NAME}:${GITHUB_SHA}
           bash .github/scripts/check-api.sh "http://localhost:${API_PORT}" || {
             docker logs musica-test
             exit 1

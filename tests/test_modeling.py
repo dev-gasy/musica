@@ -5,6 +5,7 @@ import pytest
 
 from musica.modeling import (
     ChordDataset,
+    ChordPredictor,
     ChordTrainer,
     DatasetSplit,
     ExampleAudioConfig,
@@ -333,3 +334,27 @@ def test_transposition_augmenter_relabels_roots() -> None:
 
     assert x_aug.shape == (2, 2, 12, 1)
     assert y_aug.tolist() == [0, 6]
+
+
+def test_predictor_returns_one_chord_with_legacy_config(tmp_path, monkeypatch):
+    config = MusicaConfig(top_k=2)
+    dataset = ChordDataset(config, project_root=tmp_path)
+    extractor = FeatureExtractor(config, dataset, project_root=tmp_path)
+    monkeypatch.setattr(extractor, "audio_features", lambda path: np.zeros((65, 12, 1)))
+
+    class Model:
+        def predict(self, features, verbose):
+            return np.array([[0.49, 0.51]])
+
+    predictor = ChordPredictor(config, extractor, ["C_maj", "D_min"])
+    assert predictor.predict(Model(), Path("audio.wav")) == ("D_min", 0.51)
+
+
+@pytest.mark.parametrize(
+    ("label", "expected"),
+    [("G_maj", "G Maj"), ("G_min", "G Min"), ("F#_dim", "F# Dim"), ("unknown", "unknown")],
+)
+def test_chord_name(label, expected):
+    from musica.modeling.prediction import chord_name
+
+    assert chord_name(label) == expected

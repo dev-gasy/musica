@@ -1,0 +1,34 @@
+{
+  "cnn": {
+    "train_accuracy": 0.9996392496392497,
+    "train_f1_macro": 0.9996392344273433,
+    "train_top3_accuracy": 1.0,
+    "train_log_loss": 0.003467474688150598,
+    "val_accuracy": 0.9913194444444444,
+    "val_f1_macro": 0.9913126561312046,
+    "val_top3_accuracy": 0.9982638888888888,
+    "val_log_loss": 0.030835583265188808,
+    "test_accuracy": 0.9913194444444444,
+    "test_f1_macro": 0.9913055284023025,
+    "test_top3_accuracy": 1.0,
+    "test_log_loss": 0.01582725406186479,
+    "overfit_gap": 0.008319805194805241,
+    "overfitting": 0.0
+  },
+  "logreg": {
+    "train_accuracy": 0.9336219336219336,
+    "train_f1_macro": 0.9337016529539599,
+    "train_top3_accuracy": 0.9927849927849928,
+    "train_log_loss": 0.27664819188747075,
+    "val_accuracy": 0.9288194444444444,
+    "val_f1_macro": 0.9287841283644762,
+    "val_top3_accuracy": 0.9861111111111112,
+    "val_log_loss": 0.3061952690675123,
+    "test_accuracy": 0.9340277777777778,
+    "test_f1_macro": 0.9339777239504468,
+    "test_top3_accuracy": 0.9878472222222222,
+    "test_log_loss": 0.273848699069555,
+    "overfit_gap": 0.004802489177489155,
+    "overfitting": 0.0
+  }
+}

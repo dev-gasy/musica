@@ -9,6 +9,7 @@ import numpy as np
 
 from musica.config import MusicaConfig
 from musica.logging import logger
+from musica.modeling.constants import QUALITIES, ROOTS
 from musica.modeling.features import FeatureExtractor
 
 
@@ -23,16 +24,14 @@ class ChordPredictor:
         self.extractor = extractor
         self.labels = labels
 
-    def predict(self, model: Any, audio_path: Path | None = None) -> list[tuple[str, float]]:
+    def predict(self, model: Any, audio_path: Path | None = None) -> tuple[str, float]:
         requested_path = audio_path or self.default_audio_path()
         path = self.config.resolve_path(self.extractor.dataset.project_root, requested_path)
         logger.info("Prediction de l'audio: {}", path)
         features = self.extractor.audio_features(path)
         probabilities = model.predict(features[np.newaxis, ...], verbose=0)[0]
-        top_indices = np.argsort(probabilities)[-self.config.top_k :][::-1]
-        return [
-            (self.labels[int(index)], float(probabilities[int(index)])) for index in top_indices
-        ]
+        index = int(np.argmax(probabilities))
+        return self.labels[index], float(probabilities[index])
 
     def default_audio_path(self) -> Path:
         audio_paths = self.config.examples.audio_paths(self.extractor.dataset.project_root)
@@ -41,3 +40,11 @@ class ChordPredictor:
                 f"No example audio files found in {self.config.examples.directory}"
             )
         return audio_paths[0]
+
+
+def chord_name(label: str) -> str:
+    """Format G_maj as G Maj and preserve unknown labels."""
+    root, _, quality = label.partition("_")
+    if root not in ROOTS or quality not in QUALITIES:
+        return label
+    return f"{root} {quality.title()}"

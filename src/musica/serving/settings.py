@@ -26,7 +26,6 @@ class ServingSettings:
     max_upload_bytes: int = field(
         default_factory=lambda: int(_env("MUSICA_MAX_UPLOAD_BYTES", str(5 * 1024 * 1024)))
     )
-    top_k: int = field(default_factory=lambda: int(_env("MUSICA_TOP_K", "3")))
     drift_dir: Path = field(default_factory=lambda: Path(_env("MUSICA_DRIFT_DIR", "reports/drift")))
     assistant_corpus: Path = field(
         default_factory=lambda: Path(_env("MUSICA_ASSISTANT_CORPUS", "docs/RAG_CORPUS.md"))

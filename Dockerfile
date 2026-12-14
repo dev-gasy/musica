@@ -14,6 +14,8 @@ RUN uv sync --locked --no-dev --extra serving
 ENV PATH="/app/.venv/bin:$PATH"
 
 RUN useradd --create-home musica && mkdir -p /app/models && chown musica /app /app/models
+COPY deployment/musica-chords-v1.keras ./deployment/
+ENV MUSICA_LOCAL_MODEL_PATH=/app/deployment/musica-chords-v1.keras
 USER musica
 
 EXPOSE 8000

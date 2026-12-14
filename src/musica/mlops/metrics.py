@@ -4,7 +4,7 @@ Metric choice (multi-class, 36 balanced chord classes):
 - accuracy: readable business metric ("how many chords are recognised");
 - f1_macro: averages per-class F1, so a model that ignores rare/hard classes
   (e.g. diminished chords) is penalised; used as the selection metric;
-- top3_accuracy: the product shows top-k candidates to the musician;
+- top3_accuracy: diagnostic only, recognition uses the highest probability;
 - log_loss: calibration of the probabilities shown to the user.
 """
 

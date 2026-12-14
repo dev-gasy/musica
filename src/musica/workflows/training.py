@@ -14,6 +14,7 @@ from musica.modeling import (
     MusicaConfig,
     prepare_data,
 )
+from musica.modeling.prediction import chord_name
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
@@ -64,10 +65,9 @@ def run_pipeline(
     if not example_audio_files:
         raise FileNotFoundError(f"No example audio files found in {config.examples.directory}")
     for audio_path in example_audio_files:
-        predictions = predictor.predict(training.model, audio_path)
+        label, _ = predictor.predict(training.model, audio_path)
         print(f"Audio exemple : {audio_path}")
-        for label, probability in predictions:
-            print(f"{label:8s} {probability:.3f}")
+        print(f"Accord identifié : {chord_name(label)}")
     logger.info("Pipeline Musica termine")
 
 

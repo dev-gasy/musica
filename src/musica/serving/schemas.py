@@ -20,15 +20,9 @@ class HealthResponse(BaseModel):
     model: ModelInfo | None = None
 
 
-class ChordScore(BaseModel):
-    label: str
-    probability: float
-
-
 class PredictionResponse(BaseModel):
     prediction: str
     confidence: float
-    top_k: list[ChordScore]
     model: ModelInfo
     request_id: str
 

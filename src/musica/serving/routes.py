@@ -6,7 +6,7 @@ import logging
 
 import httpx
 import numpy as np
-from fastapi import APIRouter, File, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, File, HTTPException, Request, UploadFile
 
 from musica.observability.logging import get_request_id, log_event
 from musica.observability.metrics import record_prediction
@@ -17,7 +17,6 @@ from musica.serving.schemas import (
     AssistantQuestion,
     AssistantResponse,
     AssistantSource,
-    ChordScore,
     HealthResponse,
     ModelInfo,
     PredictionResponse,
@@ -61,7 +60,6 @@ async def model_info(request: Request) -> ModelInfo:
 async def predict(
     request: Request,
     file: UploadFile = File(..., description="Extrait audio WAV"),
-    top_k: int | None = Query(None, ge=1, le=36),
 ) -> PredictionResponse:
     model = _model_or_503(request)
     settings: ServingSettings = request.app.state.settings
@@ -91,22 +89,21 @@ async def predict(
     if proba.ndim != 1 or len(proba) != len(model.labels):
         raise HTTPException(status_code=500, detail="Sortie du modele incoherente")
 
-    k = min(top_k or settings.top_k, len(proba))
-    order = np.argsort(proba)[::-1][:k]
-    scores = [ChordScore(label=model.labels[i], probability=float(proba[i])) for i in order]
+    index = int(np.argmax(proba))
+    label = model.labels[index]
+    confidence = float(proba[index])
     request_id = get_request_id()
     record_prediction(
-        scores[0].label,
-        scores[0].probability,
+        label,
+        confidence,
         model.version,
         audio_duration_s=len(audio) / sr,
         audio_rms=float(np.sqrt(np.mean(np.square(audio, dtype=np.float64)))),
         metrics=request.app.state.metrics,
     )
     return PredictionResponse(
-        prediction=scores[0].label,
-        confidence=scores[0].probability,
-        top_k=scores,
+        prediction=label,
+        confidence=confidence,
         model=ModelInfo(**model.info()),
         request_id=request_id,
     )

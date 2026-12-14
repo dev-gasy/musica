@@ -1,4 +1,4 @@
-# Guide pédagogique
+# Guide technique
 
 Musica essaie de reconnaître l’accord joué dans un court fichier WAV. Le projet
 prépare les données, extrait des features Chroma-CQT, entraîne un CNN et garde
@@ -209,7 +209,7 @@ support vivent dans `notebook_helpers.py`.
 7. courbes d’entraînement, loss, accuracy et learning rate ;
 8. métriques de test, matrice de confusion normalisée et analyse des erreurs ;
 9. rapport de classification sous forme de DataFrame ;
-10. prédictions top-k sur les fichiers du dossier `examples/`.
+10. prédictions sur les fichiers du dossier `examples/`.
 
 Le helper `notebook_helpers.py` centralise les fonctions de visualisation et
 d’analyse utilisées par le notebook : tableaux, graphiques du dataset, courbes
@@ -229,14 +229,14 @@ Les principaux graphiques exportés depuis le notebook sont versionnés dans
 | Confusion       | `images/notebook-confusion-normalized.png`  | Matrice de confusion normalisée                                          |
 | Rapport         | `images/notebook-classification-report.png` | Rapport de classification sous forme de tableau                          |
 | Erreurs         | `images/notebook-error-analysis.png`        | Classes les plus faibles et principales confusions                       |
-| Prédictions     | `images/notebook-example-predictions.png`   | Top-k sur les fichiers WAV du dossier `examples/`                        |
+| Prédictions     | `images/notebook-example-predictions.png`   | Accord identifié sur les fichiers WAV du dossier `examples/`                        |
 
 <p align="center">
   <img src="images/notebook-test-metrics.png" alt="Scores de généralisation du notebook" width="80%">
 </p>
 
 <p align="center">
-  <img src="images/notebook-example-predictions.png" alt="Prédictions top-k sur les fichiers audio d'exemple" width="80%">
+  <img src="images/notebook-example-predictions.png" alt="Prédictions sur les fichiers audio d'exemple" width="80%">
 </p>
 
 Pour ouvrir le notebook avec les dépendances du projet, il faut utiliser le
@@ -541,7 +541,7 @@ Le pipeline affiche alors le nombre de fichiers, le nombre de classes, la
 signature de l’exécution, `Test accuracy`, `Test loss`, `F1 macro` et le rapport
 de classification complet. Le notebook ajoute en plus les graphiques de synthèse,
 la matrice de confusion normalisée, l’analyse des erreurs et les prédictions
-top-k sur les fichiers d’exemple.
+sur les fichiers d’exemple.
 
 ## Problèmes rencontrés
 

@@ -3,16 +3,17 @@
 **Musica** est un prototype de reconnaissance automatique d’accords à partir de
 courts extraits audio WAV.
 
-L’objectif est de montrer comment un pipeline audio peut transformer un fichier
-sonore en prédiction d’accord. Ce type de brique peut servir, à terme, à des
-usages comme l’aide à la transcription, l’indexation simple d’extraits musicaux
-ou l’analyse automatique de petits catalogues audio.
+Un utilisateur transmet un extrait contenant un accord isolé. Musica identifie
+l’accord parmi 36 classes et affiche son nom, par exemple **G Maj**. Une application
+peut intégrer cette identification via l’API pour faciliter la transcription
+ou l’indexation d’extraits audio.
 
 ## À lire
 
+- [Démonstration et proposition de pilote](docs/INVESTISSEURS.md)
 - [Setup](docs/SETUP.md)
 - [Troubleshooting](docs/TROUBLESHOOTING.md)
-- [Guide pédagogique](docs/GUIDE.md)
+- [Guide technique](docs/GUIDE.md)
 - [Notebook](musica.ipynb)
 
 ## Setup rapide
@@ -109,6 +110,39 @@ uv run --no-sync musica drift --scenario none --samples 30
 uv run --no-sync musica drift --scenario combined --samples 30 --registry-model
 ```
 
+### Démontrer le retour arrière sans modifier le registre courant
+
+Après la synchronisation des dépendances ci-dessus, cette démonstration peut
+être lancée sans entraînement préalable.
+
+```bash
+uv run --no-sync python scripts/demo_rollback.py
+```
+
+Le script crée un registre SQLite temporaire et y enregistre la régression
+en v1 puis le CNN en v2. Il rétablit ensuite la v1. À chaque étape, un nouveau
+client de test FastAPI vérifie la version dans `/model` et la prédiction de
+`G_maj.wav` dans `/predict`. Un chargement local de secours fait échouer le test.
+Le registre temporaire est supprimé à la fin. Ces numéros de version sont propres
+à la démonstration. Le CNN embarqué dans Docker reste la v1 de Musica.
+
+Consulter les [scores et matrices de confusion](docs/resultats/README.md)
+pour distinguer l’essai court, le modèle livré et le profil GuitarSet.
+
+### Vérifier le CNN directement dans Docker
+
+Avec Docker, Bash, curl et jq, depuis la racine du dépôt, sur un port 8000 libre, lancez ce contrôle indépendamment de l’entraînement précédent.
+
+```bash
+docker build -t musica-api:verification .
+docker run --rm -d --name musica-verification -p 127.0.0.1:8000:8000 musica-api:verification
+bash .github/scripts/check-api.sh http://localhost:8000
+curl -fsS http://localhost:8000/model
+docker stop musica-verification
+```
+
+Le [CNN embarqué](docs/CICD.md#provenance-et-preuves) reconnaît les quatre exemples. Ce contrôle vérifie le service. Pour mesurer la généralisation, consulter [GuitarSet](docs/GUITARSET.md). Si un ancien fichier `.env` pointe vers un modèle absent, utiliser `MUSICA_LOCAL_MODEL_PATH=deployment/musica-chords-v1.keras`.
+
 Pour servir le champion dans Docker, entraînez le modèle avec le [serveur MLflow](docs/MLFLOW.md#6-serveur-mlflow--postgresql--minio) plutôt qu’avec SQLite. Copiez
 `.env.example` dans `.env` et définissez `MLFLOW_TRACKING_URI=http://host.docker.internal:5001`.
 Lancez `docker compose up -d --build` puis ouvrez Grafana après avoir démarré
@@ -128,10 +162,13 @@ uv run --no-sync coverage report
 
 ## Livrables du TP
 
-- [Rapport technique Word](docs/exports/MUSICA_RAPPORT_TECHNIQUE.docx)
-- [Présentation PowerPoint](docs/exports/MUSICA_PRESENTATION_TP.pptx)
-- [Démonstration vidéo de trois minutes](docs/exports/MUSICA_DEMONSTRATION_TP.mp4)
-- [Rapport de la simulation de dérive](docs/exports/MUSICA_RAPPORT_DERIVE.html)
+- [Rapport technique Word](delivery/MUSICA_RAPPORT_TECHNIQUE.docx)
+- [Présentation PowerPoint](delivery/MUSICA_PRESENTATION_TP.pptx)
+- [Démonstration vidéo de trois minutes](delivery/MUSICA_DEMONSTRATION_TP.mp4)
+- [Narration française avec minutage](delivery/MUSICA_NARRATION.docx) · [Écouter la piste audio](delivery/MUSICA_NARRATION.m4a)
+- [Rapport de la simulation de dérive](delivery/MUSICA_RAPPORT_DERIVE.html)
+
+Pour régénérer la voix française avec [Chatterbox Multilingual](https://github.com/resemble-ai/chatterbox), exécuter `uv run scripts/narration.py` avec FFmpeg installé. Le premier lancement télécharge le modèle. Le script lit le minutage du DOCX, conserve les deux premières secondes du M4A et remplace la piste audio et la vidéo dans `delivery/` sans réencoder les images.
 
 ## Assistant documentaire RAG
 

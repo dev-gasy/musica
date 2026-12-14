@@ -39,7 +39,7 @@ def wav_bytes(seconds: float = 0.5, sr: int = 22050) -> bytes:
 
 
 def make_client(proba=(0.1, 0.7, 0.2), fail=False, factory=None, max_bytes=1_000_000):
-    settings = ServingSettings(max_upload_bytes=max_bytes, top_k=2)
+    settings = ServingSettings(max_upload_bytes=max_bytes)
 
     def default_factory(_s):
         return LoadedModel(FakeKeras(proba, fail), "musica-chords", "7", "registry", LABELS)
@@ -84,19 +84,15 @@ def test_predict_success():
     body = r.json()
     assert body["prediction"] == "C_min"
     assert body["confidence"] == pytest.approx(0.7)
-    assert [s["label"] for s in body["top_k"]] == ["C_min", "D_maj"]
+    assert "top_k" not in body
     assert body["model"]["version"] == "7"
 
 
-def test_predict_top_k_param():
-    with make_client() as c:
-        r = post(c, top_k=3)
-    assert len(r.json()["top_k"]) == 3
-
-
-def test_predict_top_k_invalid():
-    with make_client() as c:
-        assert post(c, top_k=0).status_code == 422
+def test_legacy_top_k_still_returns_one_chord():
+    with make_client((0.45, 0.1, 0.45)) as c:
+        body = post(c, top_k=3).json()
+    assert body["prediction"] == "C_maj"
+    assert "top_k" not in body
 
 
 def test_request_id_propagated():
