@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Musica · Démo audio</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f4fc;color:#201b39;font:16px/1.55 system-ui}
+main{max-width:680px;margin:6vh auto;padding:20px}strong,a{color:#5138bc}
+strong{letter-spacing:.13em}h1{font-size:clamp(30px,6vw,44px);line-height:1.1;letter-spacing:-.04em}
+form{background:white;padding:clamp(16px,4vw,32px);border:1px solid #dfdcea;border-radius:20px;box-shadow:0 12px 38px #28195e09}
+input,audio{display:block;width:100%;margin:16px 0}button,input::file-selector-button{font:inherit;font-weight:600;cursor:pointer;border:none;border-radius:10px;padding:12px 16px;background:#ede9ff;color:#432c98}
+button[type=submit]{background:#5138bc;color:white}button:disabled{opacity:.55;cursor:wait}
+output{display:block;font-weight:600;margin-top:16px}output:empty{display:none}nav,section{display:flex;gap:12px 18px;flex-wrap:wrap}h2{font-size:18px;margin-top:28px}a{text-underline-offset:4px}
+</style>
+<main>
+<strong>MUSICA / DÉMO LOCALE</strong>
+<h1>Quel accord jouez-vous ?</h1>
+<form>
+<label for="wav">Choisissez un court extrait avec un seul accord (WAV, 5 Mio maximum).</label>
+<input id="wav" type="file" accept=".wav,audio/wav">
+<audio controls src="/example.wav" aria-label="Écouter l’extrait"></audio>
+<section><button type="submit">Identifier l’accord</button><button type="reset">Reprendre l’exemple</button></section>
+<output aria-live="polite">Exemple chargé · G_maj.wav</output>
+<a id="run" hidden target="_blank" rel="noopener">Voir cette prédiction dans MLflow ↗</a>
+</form>
+<h2>Suivre la démonstration</h2>
+<nav aria-label="Outils locaux">
+<a href="http://127.0.0.1:5001/">MLflow</a>
+<a href="http://127.0.0.1:3000/d/musica-model">Grafana · Modèle</a>
+<a href="http://127.0.0.1:3000/d/musica-technical">Grafana · API</a>
+<a href="http://127.0.0.1:9090/targets">Prometheus</a>
+<a href="http://127.0.0.1:9093/">Alertmanager</a>
+<a href="http://127.0.0.1:9001/">MinIO</a>
+<a href="http://127.0.0.1:8000/docs">API</a>
+</nav>
+</main>
+<script>
+const form = document.querySelector('form')
+const input = document.querySelector('#wav')
+const audio = document.querySelector('audio')
+const statusLine = document.querySelector('output')
+const link = document.querySelector('#run')
+function selectAudio(file) {
+  if (audio.src.startsWith('blob:')) URL.revokeObjectURL(audio.src)
+  audio.src = file ? URL.createObjectURL(file) : '/example.wav'
+  link.hidden = true
+  statusLine.textContent = file ? '' : 'Exemple chargé · G_maj.wav'
+}
+input.onchange = () => selectAudio(input.files[0])
+form.onreset = () => selectAudio()
+form.onsubmit = async event => {
+  event.preventDefault()
+  const file = input.files[0]
+  link.hidden = true
+  if (file && (!/\.wav$/i.test(file.name) || file.size > 5*1024*1024)) {
+    statusLine.textContent = 'Choisissez un WAV de 5 Mio maximum.'
+    return
+  }
+  const controls = form.querySelectorAll('button,input')
+  controls.forEach(el => el.disabled = true)
+  statusLine.textContent = 'Analyse en cours… La première prédiction peut prendre une minute.'
+  try {
+    const body = new FormData()
+    body.append('file', file || await (await fetch('/example.wav')).blob(), 'extrait.wav')
+    const response = await fetch('/predict', {method:'POST', body})
+    const data = await response.json()
+    if (!response.ok) throw Error(data.detail || 'Vérifiez le fichier WAV.')
+    const [note, quality] = data.prediction.split('_')
+    const chord = note + ' ' + ({maj:'majeur',min:'mineur',dim:'diminué'}[quality] || '')
+    const score = data.confidence.toLocaleString('fr-FR',{style:'percent',maximumFractionDigits:1})
+    statusLine.textContent = chord + ' · Confiance ' + score + ' · Modèle ' + data.model.version
+    if (data.run_id) {
+      link.href = 'http://127.0.0.1:5001/#/experiments/0/runs/' + data.run_id
+      link.hidden = false
+    } else statusLine.textContent += ' · Suivi MLflow indisponible'
+  } catch (error) {
+    statusLine.textContent = 'Analyse impossible. ' + error.message
+  } finally {
+    controls.forEach(el => el.disabled = false)
+  }
+}
+</script>
+</html>

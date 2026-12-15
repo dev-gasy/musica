@@ -8,6 +8,105 @@ l’accord parmi 36 classes et affiche son nom, par exemple **G Maj**. Une appli
 peut intégrer cette identification via l’API pour faciliter la transcription
 ou l’indexation d’extraits audio.
 
+## Démo locale MLOps
+
+### 1. Lancer les applications Docker
+
+Depuis la racine du dépôt, avec Docker démarré, Docker Compose v2.24.4 ou
+plus récent, Bash, curl et OpenSSL, lancez toute la démo en une commande.
+
+```bash
+bash scripts/demo-local.sh
+```
+
+Le premier démarrage peut prendre plusieurs minutes pour télécharger et
+construire les images. Le script crée `configs/mlflow.env` avec des mots de
+passe aléatoires si ce fichier manque. Il réutilise les services et volumes
+Docker du projet. L’API charge le modèle champion du registre MLflow ou,
+à défaut, le CNN fourni dans `deployment/`. Aucun entraînement n’est requis.
+
+### 2. Ouvrir les applications dans le navigateur
+
+| Application | À montrer pendant la démo |
+|---|---|
+| [Musica](http://127.0.0.1:8018/) | Importer un WAV et identifier l’accord. |
+| [FastAPI](http://127.0.0.1:8000/docs) | Tester `POST /predict` et vérifier le modèle actif avec [`/health`](http://127.0.0.1:8000/health). |
+| [MLflow · Experiments](http://127.0.0.1:5001/) | Ouvrir `Default` pour les prédictions. Dans `musica-chords`, déplier `pipeline` pour comparer le F1 macro du CNN et de la régression logistique. |
+| [MLflow · Registre](http://127.0.0.1:5001/#/models/musica-chords) | Repérer l’alias `champion` et comparer sa version à celle de l’API. |
+| [Grafana · Modèle](http://127.0.0.1:3000/d/musica-model) et [Grafana · API](http://127.0.0.1:3000/d/musica-technical) | Suivre les prédictions, les erreurs et les temps de réponse. |
+| [Prometheus](http://127.0.0.1:9090/targets) | Vérifier que la cible `musica-api` est `UP`. |
+| [Grafana Explore · Loki](http://127.0.0.1:3000/explore) | Sélectionner Loki et rechercher `{job="musica"}` pour consulter les journaux transmis par Promtail. |
+| [Alertmanager](http://127.0.0.1:9093/) | Consulter les alertes actives. |
+| [MinIO](http://127.0.0.1:9001/) | Explorer les artefacts MLflow avec les identifiants `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` de `configs/mlflow.env`. |
+| [Evidently · Rapports](http://127.0.0.1:8019/) | Comparer les données avant et après perturbation. Lancer séparément les commandes de l’étape 3. |
+
+PostgreSQL conserve les métadonnées de MLflow. Docker démarre PostgreSQL,
+Promtail et Loki en arrière-plan. Sur une installation neuve, les essais
+d’entraînement et l’alias `champion` apparaissent après [l’entraînement avec le serveur MLflow](docs/MLFLOW.md#6-serveur-mlflow--postgresql--minio).
+
+1. Ouvrez [la démo audio](http://127.0.0.1:8018/). Écoutez l’exemple ou
+   sélectionnez un fichier WAV de 5 Mio maximum contenant un seul accord.
+2. Cliquez sur **Identifier l’accord** pour afficher l’accord, la confiance
+   et la version du modèle. La première analyse peut prendre une minute.
+3. Cliquez sur **Voir cette prédiction dans MLflow**. Chaque prédiction de
+   cette page crée une exécution dans [MLflow](http://127.0.0.1:5001/)
+   sous `Default`, avec le résultat et l’identifiant de requête, sans le WAV.
+4. Consultez [Grafana · Modèle](http://127.0.0.1:3000/d/musica-model) et
+   [Grafana · API](http://127.0.0.1:3000/d/musica-technical). Par défaut,
+   utilisez `admin` / `admin` à la première connexion. Lancez plusieurs
+   prédictions espacées de 15 secondes pour alimenter les graphiques.
+
+### 3. Générer et ouvrir les rapports Evidently
+
+Musica génère des rapports HTML à partir du jeu de test local. Les WAV
+envoyés à la démo restent indépendants de cette comparaison. Depuis la
+racine du dépôt, avec uv et Python 3.12 ou 3.13, préparez les dépendances
+et les extraits audio lors de la première utilisation.
+
+```bash
+uv sync --locked --extra dev --extra serving --extra monitoring --extra drift
+uv run --no-sync musica setup-env
+```
+
+Générez les deux rapports et laissez ce terminal ouvert pour les consulter.
+
+```bash
+uv run --no-sync musica drift --scenario none --samples 30
+uv run --no-sync musica drift --scenario combined --samples 30
+uv run --no-sync python -m http.server 8019 --bind 127.0.0.1 --directory reports/drift
+```
+
+Dans [les rapports locaux](http://127.0.0.1:8019/), ouvrez le dernier
+`drift_none_*.html` (témoin), puis `drift_combined_*.html` (bruit, baisse
+du volume et filtrage des aigus). Comparez la part des caractéristiques
+dont la distribution a changé. Voir le [guide de la dérive](docs/DRIFT.md).
+
+### 4. Arrêter la démo
+
+Appuyez sur **Ctrl+C** dans le terminal du serveur de rapports Evidently.
+
+Pour arrêter les services du projet, y compris l’API et la supervision,
+sans supprimer les données, utilisez la commande suivante.
+
+```bash
+bash scripts/demo-local.sh stop
+```
+
+## Guide interactif des 15 diapositives
+
+Depuis la racine du dépôt, avec Python 3.12 ou 3.13 et uv, lancez le guide local.
+
+```bash
+uv sync --locked --extra dev --extra serving --extra monitoring --extra drift
+uv run --no-sync uvicorn demo.app:app --port 8017
+```
+
+Ouvrez [le guide Musica](http://127.0.0.1:8017/) et gardez le serveur actif.
+Copiez les commandes dans un autre terminal à la racine du projet.
+Les coches sont manuelles et enregistrées dans le navigateur. Les liens vers
+les outils locaux nécessitent le démarrage des services correspondants.
+Le lecteur audio utilise le modèle local du guide, distinct de l’API Docker sur le port 8000.
+
 ## À lire
 
 - [Démonstration et proposition de pilote](docs/INVESTISSEURS.md)
