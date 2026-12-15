@@ -76,7 +76,19 @@ def render(folder, model, save):
     manifest = folder / "parts.txt"
     manifest.write_text("".join(f"file {p.name}\n" for p in parts))
     audio, video = folder / AUDIO.name, folder / VIDEO.name
-    ffmpeg("-f", "concat", "-i", manifest, "-c:a", "aac", "-b:a", "160k", "-metadata:s:a:0", "language=fra", audio)
+    ffmpeg(
+        "-f",
+        "concat",
+        "-i",
+        manifest,
+        "-c:a",
+        "aac",
+        "-b:a",
+        "160k",
+        "-metadata:s:a:0",
+        "language=fra",
+        audio,
+    )
     ffmpeg(
         "-i",
         VIDEO,
