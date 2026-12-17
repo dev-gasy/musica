@@ -10,7 +10,7 @@ Faites écouter [G Maj](../examples/G_maj.wav), puis [G Min](../examples/G_min.w
 
 ## Ce qui fonctionne aujourd’hui
 
-Musica reconnaît 36 accords isolés, répartis entre majeurs, mineurs et diminués. Le modèle livré a identifié correctement **571 extraits sur 576** lors du test interne. Le jeu de données comprend des sons générés et augmentés. Ce résultat ne permet pas encore d’estimer la fiabilité sur des enregistrements réalisés avec différents téléphones et microphones. Les [résultats détaillés](resultats/README.md) documentent aussi les essais sur guitare acoustique.
+Musica reconnaît 36 accords isolés, répartis entre majeurs, mineurs et diminués. Le modèle livré a identifié correctement **571 extraits sur 576** lors du test interne. Le jeu de données comprend des sons générés et augmentés. Ce résultat ne permet pas encore d’estimer la fiabilité sur des enregistrements réalisés avec différents téléphones et microphones. Les [résultats détaillés](results/README.md) documentent aussi les essais sur guitare acoustique.
 
 ## Premier client visé
 

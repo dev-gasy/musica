@@ -4,7 +4,7 @@ Reconnaissance d’accords à partir de fichiers WAV, de la préparation des don
 à la supervision d’une API FastAPI.
 
 **Premier lancement** — installez [les prérequis](#5-prérequis), puis lancez
-`python taches.py installer` et `python taches.py demo` depuis la racine du projet.
+`python tasks.py install` et `python tasks.py demo` depuis la racine du projet.
 Ouvrez [Musica](http://127.0.0.1:8018/) une fois les services prêts.
 
 ## Table des matières
@@ -15,7 +15,7 @@ Ouvrez [Musica](http://127.0.0.1:8018/) une fois les services prêts.
 - [4. Structure du projet](#4-structure-du-projet)
 - [5. Prérequis](#5-prérequis)
 - [6. Installation de l’environnement virtuel](#6-installation-de-lenvironnement-virtuel)
-- [7. Le lanceur de tâches taches.py](#7-le-lanceur-de-tâches-tachespy)
+- [7. Le lanceur de tâches tasks.py](#7-le-lanceur-de-tâches-taskspy)
 - [8. Exécution rapide](#8-exécution-rapide)
 - [9. Exécution pas à pas](#9-exécution-pas-à-pas)
 - [10. Servir l’API avec Uvicorn](#10-servir-lapi-avec-uvicorn)
@@ -63,32 +63,49 @@ entraîné localement visible dans la démo, suivez le [guide MLflow](docs/MLFLO
 
 ```text
 musica/
-├── taches.py                    Lanceur Python
-├── pyproject.toml, uv.lock       Dépendances et versions verrouillées
-├── requirements.txt             Installation avec pip
-├── requirements-api.txt         Installation du service seul
-├── musica.toml, .env.example    Paramètres et exemple de configuration
-├── src/
-│   ├── demo_locale.py           Cycle de vie des services Docker
-│   ├── verifier_api.py          Contrôle des prédictions
-│   └── musica/                  Code métier
-│       ├── audio/, augmentation/, data/
-│       ├── modeling/, workflows/, mlops/
-│       └── serving/, observability/, drift/
-├── assets/, examples/           Ressources et extraits WAV
-├── audio/, data/, models/       Données et modèles locaux
-├── deployment/                  Modèles livrés
-├── demo/, scripts/              Interfaces et utilitaires
-├── tests/, pytest.ini           Tests et configuration de pytest
-├── configs/, docker/            Configuration des services
-├── Dockerfile, docker-compose*.yml
-├── supervision/                 Métriques, alertes et tableaux de bord
-├── logs/, reports/              Journaux et rapports générés
-├── .github/workflows/ci.yml     Intégration et déploiement
-└── docs/, musica.ipynb          Guides et notebook
+├── tasks.py                    Commandes du projet
+├── main.py                     Ancien point d’entrée de l’entraînement
+├── pyproject.toml              Dépendances et configuration des outils
+├── uv.lock                     Versions verrouillées
+├── requirements*.txt           Installation avec pip
+├── musica.toml                 Configuration de l’entraînement
+├── .env.example                Exemple de configuration de l’API
+├── src/musica/                 Paquet Python
+│   ├── audio/, augmentation/   Génération et transformation des WAV
+│   ├── data/, modeling/        Données, modèles et évaluation
+│   ├── mlops/, workflows/      Entraînement et registre MLflow
+│   ├── serving/                API FastAPI
+│   ├── observability/, drift/  Métriques, journaux et dérive
+│   └── cli/                    Commandes du paquet
+├── scripts/                    Automatisation en Python
+│   ├── demo_local.py           Démarrage et arrêt des services
+│   ├── check_api.py            Contrôle des prédictions
+│   └── demo_rollback.py        Démonstration du retour arrière
+├── tests/                      Tests regroupés par domaine
+├── demo/                       Interfaces web et guide interactif
+├── notebooks/                  Notebook et fonctions de visualisation
+├── assets/, examples/          Ressources et extraits WAV
+├── deployment/                 Modèles livrés et empreintes SHA-256
+├── configs/                    Profils et modèles de configuration
+├── Dockerfile                  Image de l’API
+├── docker-compose.yml          Service API par défaut
+├── docker/                     Images MLflow et MinIO
+│   └── compose/                Services complémentaires de la démo
+├── monitoring/                 Prometheus, Grafana, Loki et alertes
+├── .github/workflows/          Intégration et déploiement
+└── docs/
+    ├── assignment/             Consignes originales du projet
+    ├── results/                Scores et matrices de confusion
+    └── exports/, images/       Supports et illustrations
 ```
 
-Les répertoires de travail apparaissent au fil des tâches.
+Les tâches créent les données de travail dans `audio/`, `data/raw/` et `models/`.
+Les journaux et les rapports sont écrits dans `logs/`, `mlruns/` et `reports/`.
+Les fichiers locaux contenant des secrets restent hors du dépôt.
+
+Pour ajouter un module à `src/musica/serving/`, placez ses tests dans
+`tests/serving/`. Exécutez ce groupe avec `python tasks.py tests tests/serving -q`.
+Les tests partagent les fixtures de `tests/conftest.py`.
 
 ## 5. Prérequis
 
@@ -118,7 +135,7 @@ doivent être libres ou déjà utilisés par les services de cette démo.
 ```console
 python --version
 uv --version
-python taches.py installer
+python tasks.py install
 ```
 
 Le lanceur utilise `uv sync --locked` avec les groupes optionnels de développement,
@@ -126,11 +143,11 @@ service, supervision et dérive. Il crée ou synchronise `.venv` et utilise ensu
 directement ses exécutables. Aucune activation manuelle n’est nécessaire.
 Les fichiers `requirements*.txt` référencent les mêmes dépendances pour les utilisateurs de pip.
 
-## 7. Le lanceur de tâches taches.py
+## 7. Le lanceur de tâches tasks.py
 
 ```console
-python taches.py aide
-python taches.py donnees --plan-only
+python tasks.py help
+python tasks.py data --plan-only
 ```
 
 La première commande liste les tâches. La seconde affiche les opérations prévues
@@ -139,17 +156,17 @@ sont transmises à la commande correspondante.
 
 | Objectif | Tâches |
 |---|---|
-| Gérer la démo | `demo`, `verifier-api`, `arreter` |
-| Préparer et entraîner | `donnees`, `manifest`, `entrainer-mlflow`, `pipeline` |
-| Gérer le registre | `registre`, `promouvoir`, `reentrainer`, `rollback` |
-| Servir et évaluer | `api`, `guide`, `surveillance`, `tests`, `couverture` |
+| Gérer la démo | `demo`, `check-api`, `stop` |
+| Préparer et entraîner | `data`, `manifest`, `train`, `pipeline` |
+| Gérer le registre | `registry`, `promote`, `retrain`, `rollback` |
+| Servir et évaluer | `api`, `guide`, `drift`, `tests`, `coverage` |
 
 ## 8. Exécution rapide
 
 ### Essayer le modèle fourni avec Docker
 
 ```console
-python taches.py demo
+python tasks.py demo
 ```
 
 Le premier lancement nécessite une connexion Internet et peut prendre plusieurs
@@ -173,19 +190,19 @@ le modèle soit chargé, affiche la réponse de `/health` puis envoie `G_maj.wav
 à `/predict`. Le champ `prediction` contient l’accord reconnu.
 
 ```console
-python taches.py verifier-api
+python tasks.py check-api
 ```
 
 Pour arrêter les services et conserver les données, exécutez la commande suivante.
 
 ```console
-python taches.py arreter
+python tasks.py stop
 ```
 
 ### Entraîner les modèles en local sans Docker
 
 ```console
-python taches.py pipeline
+python tasks.py pipeline
 ```
 
 Cette tâche enchaîne la préparation des données, la comparaison des deux modèles
@@ -200,7 +217,7 @@ passer directement aux contrôles.
 ### Étape 1 — Préparer les données
 
 ```console
-python taches.py donnees
+python tasks.py data
 ```
 
 Vérifiez que les quatre répertoires suivants existent.
@@ -233,7 +250,7 @@ utilise PrettyMIDI.
 ### Étape 2 — Comparer les modèles
 
 ```console
-python taches.py entrainer-mlflow
+python tasks.py train
 ```
 
 Relevez le F1 macro de validation des deux candidats et le nom du modèle retenu.
@@ -241,12 +258,12 @@ Relevez le F1 macro de validation des deux candidats et le nom du modèle retenu
 ### Étape 3 — Consulter le registre
 
 ```console
-python taches.py registre
+python tasks.py registry
 ```
 
 Repérez la version associée à l’alias `champion`. Pour réentraîner les modèles,
-utilisez `python taches.py reentrainer`. Pour revenir à une version antérieure,
-utilisez `python taches.py rollback`, puis redémarrez l’API et vérifiez `/model`.
+utilisez `python tasks.py retrain`. Pour revenir à une version antérieure,
+utilisez `python tasks.py rollback`, puis redémarrez l’API et vérifiez `/model`.
 
 ### Étape 4 — Comparer les rapports de dérive
 
@@ -254,8 +271,8 @@ La démo Docker génère les rapports manquants à partir du jeu de test local. 
 indépendants de cette comparaison. Pour générer les deux rapports en local, exécutez ces commandes.
 
 ```console
-python taches.py surveillance --scenario none --samples 30
-python taches.py surveillance --scenario combined --samples 30
+python tasks.py drift --scenario none --samples 30
+python tasks.py drift --scenario combined --samples 30
 ```
 
 Dans `reports/drift/` ou [avec la démo Docker](http://127.0.0.1:8019/), ouvrez le dernier
@@ -266,22 +283,22 @@ dont la distribution a changé. Voir le [guide de la dérive](docs/DRIFT.md).
 ### Étape 5 — Vérifier le code et les tests
 
 ```console
-python taches.py tests -q
-python taches.py couverture -q
+python tasks.py tests -q
+python tasks.py coverage -q
 uv run --no-sync ruff check .
 uv run --no-sync ruff format --check .
 ```
 
 ## 10. Servir l’API avec Uvicorn
 
-Après l’entraînement, libérez le port 8000 avec `python taches.py arreter` si
+Après l’entraînement, libérez le port 8000 avec `python tasks.py stop` si
 la démo Docker est active. Dans un premier terminal, lancez le serveur.
 
 ```console
-python taches.py api
+python tasks.py api
 ```
 
-Dans un second terminal, exécutez `python taches.py verifier-api` puis consultez
+Dans un second terminal, exécutez `python tasks.py check-api` puis consultez
 [la documentation interactive](http://127.0.0.1:8000/docs).
 Arrêtez Uvicorn avec `Ctrl+C` dans le premier terminal.
 
@@ -297,7 +314,7 @@ Avec Docker et uv, depuis la racine du dépôt, sur un port 8000 libre, lancez c
 ```console
 docker build -t musica-api:verification .
 docker run --rm -d --name musica-verification -p 127.0.0.1:8000:8000 musica-api:verification
-python taches.py verifier-api --verify
+python tasks.py check-api --verify
 docker stop musica-verification
 ```
 
@@ -340,7 +357,7 @@ Pour Grafana, utilisez par défaut `admin` / `admin` à la première connexion.
 Lancez plusieurs prédictions espacées de 15 secondes pour alimenter les graphiques.
 
 La règle `MusicaHighErrorRate` surveille le taux de réponses HTTP 5xx sur cinq minutes.
-Consultez les [règles d’alerte](supervision/prometheus/alerts.yml) et le
+Consultez les [règles d’alerte](monitoring/prometheus/alerts.yml) et le
 [guide de supervision](docs/MONITORING.md).
 
 ## 14. Configuration
@@ -362,7 +379,7 @@ Gardez `.env` et `configs/mlflow.env` hors de Git.
 | CNN livré | 99,13 % | 99,13 % |
 | Régression logistique | 92,88 % | 93,40 % |
 
-Ces valeurs viennent des [expériences archivées](docs/resultats/README.md).
+Ces valeurs viennent des [expériences archivées](docs/results/README.md).
 Elles décrivent le jeu de données de la version livrée.
 
 ## 16. Dépannage
@@ -371,7 +388,7 @@ Elles décrivent le jeu de données de la version livrée.
 - **Port déjà occupé** — vérifiez les ports publiés avec `docker ps`. Si vous avez lancé l’API Python sur le port 8000, arrêtez-la avec `Ctrl+C`.
 - **Service indisponible** — consultez les derniers journaux de l’API avec `docker compose logs --tail=100 api`, puis le [guide de dépannage](docs/TROUBLESHOOTING.md).
 
-- **Commande introuvable dans .venv** — relancez `python taches.py installer` à la racine.
+- **Commande introuvable dans .venv** — relancez `python tasks.py install` à la racine.
 - **Registre Docker vide après entraînement** — vérifiez la destination MLflow indiquée en section 2.
 
 ## 17. Pour aller plus loin
@@ -381,7 +398,7 @@ Elles décrivent le jeu de données de la version livrée.
 Après l’installation Python, lancez le guide local.
 
 ```console
-python taches.py guide
+python tasks.py guide
 ```
 
 Ouvrez [le guide Musica](http://127.0.0.1:8017/) et gardez le serveur actif.
@@ -408,11 +425,11 @@ Le registre temporaire est supprimé à la fin. Ces numéros de version sont pro
 
 ### À lire
 
-- [Démonstration et proposition de pilote](docs/INVESTISSEURS.md)
+- [Démonstration et proposition de pilote](docs/INVESTORS.md)
 - [Configuration détaillée](docs/SETUP.md)
 - [Dépannage](docs/TROUBLESHOOTING.md)
 - [Guide technique](docs/GUIDE.md)
-- [Notebook](musica.ipynb)
+- [Notebook](notebooks/musica.ipynb)
 
 ### Livrables du TP
 

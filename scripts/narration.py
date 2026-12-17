@@ -2,7 +2,7 @@
 # requires-python = ">=3.11,<3.12"
 # dependencies = ["chatterbox-tts==0.1.7", "setuptools<81"]
 # ///
-"""Synthétise la piste française et conserve le montage vidéo de Musica."""
+"""Generate French narration while preserving the Musica video edit."""
 
 import re
 import subprocess
@@ -38,7 +38,7 @@ def cues():
                 speech.replace("MLflow", "ème elle flow").replace("GuitarSet", "Guitar Set"),
             )
     if end != 180:
-        raise ValueError("Minutage incomplet")
+        raise ValueError("Incomplete timing data")
 
 
 def ffmpeg(*args):
@@ -58,7 +58,7 @@ def render(folder, model, save):
             if speed <= 1.35 and duration >= (end - start) * 0.45:
                 break
         else:
-            raise ValueError(f"Durée anormale pour la séquence {i}")
+            raise ValueError(f"Unexpected duration for segment {i}")
         save(str(raw), wav.cpu(), model.sr)
         part = folder / f"{i}.wav"
         ffmpeg(

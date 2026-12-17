@@ -55,11 +55,11 @@ def triad_label(value: str) -> str | None:
 def verify_guitarset_archive(path: Path) -> None:
     if not path.is_file():
         raise FileNotFoundError(
-            f"Missing GuitarSet archive: {path}. Run bash scripts/fetch_guitarset.sh."
+            f"Missing GuitarSet archive: {path}. Run python tasks.py fetch-guitarset."
         )
     with path.open("rb") as stream:
         digest = hashlib.file_digest(stream, "md5").hexdigest()
-    if digest != ARCHIVES[path.name]:
+    if digest != ARCHIVES[path.name.removesuffix(".part")]:
         raise ValueError(f"Checksum mismatch for GuitarSet archive: {path}")
 
 

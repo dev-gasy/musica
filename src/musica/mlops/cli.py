@@ -77,10 +77,10 @@ def run(args: argparse.Namespace) -> int:
                     f"test_f1={m['test_guitarset_f1_macro']:.4f}, "
                     f"test_acc={m['test_guitarset_accuracy']:.4f}"
                 )
-        print(f"Meilleur modele: {result.best['name']} (run {result.best['run_id']})")
+        print(f"Best model: {result.best['name']} (run {result.best['run_id']})")
         if result.registered_version is not None:
-            state = "promu champion" if result.promoted else "NON promu (gate)"
-            print(f"Version enregistree: v{result.registered_version} - {state}")
+            state = "promoted to champion" if result.promoted else "not promoted (quality gate)"
+            print(f"Registered version: v{result.registered_version} - {state}")
         return 0
 
     registry = registry_for(args)

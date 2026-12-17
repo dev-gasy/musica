@@ -1,5 +1,5 @@
 # MLflow tracking server: PostgreSQL (backend store) + MinIO (artifact store).
-# Usage: docker compose -f docker-compose.mlflow.yml --env-file configs/mlflow.env up -d --build
+# Usage: docker compose --project-directory . -f docker/compose/mlflow.yml --env-file configs/mlflow.env up -d --build
 # UI: http://localhost:5001   MinIO console: http://localhost:9001
 services:
   postgres:

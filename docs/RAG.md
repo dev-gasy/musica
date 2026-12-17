@@ -41,14 +41,14 @@ La restitution extractive limite les affirmations inventées. Le choix des passa
 ## Évaluation
 
 ```bash
-uv run --no-sync pytest -q tests/test_assistant.py
+uv run --no-sync pytest -q tests/serving/test_assistant.py
 ```
 
 Le jeu de test couvre des questions de procédure et de métier, l’abstention hors sujet, une tentative d’injection, une référence inventée, une réponse vide du modèle et une panne Ollama.
 
 ### Résultats avec Ollama
 
-Le [benchmark](../scripts/evaluate_rag.py) rejoue les neuf scénarios et vérifie les réponses, leurs sources et leur mode. Il mesure la latence et renvoie un code d’échec dès qu’un résultat attendu manque dans le bilan. Avec le serveur Ollama local démarré, exécutez :
+Le [benchmark](../scripts/evaluate_rag.py) rejoue les [neuf scénarios](../examples/rag/questions.fr.json) et vérifie les réponses, leurs sources et leur mode. Il mesure la latence et renvoie un code d’échec dès qu’un résultat attendu manque dans le bilan. Avec le serveur Ollama local démarré, exécutez :
 
 ```bash
 MUSICA_ASSISTANT_MODEL=qwen2.5:0.5b uv run --no-sync python scripts/evaluate_rag.py

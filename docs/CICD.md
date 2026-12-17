@@ -35,7 +35,7 @@ Le fichier `deployment/musica-chords-v1.keras` provient du registre local `music
 
 [Exécution GitHub du commit 8931836](https://github.com/dev-gasy/musica/actions/runs/46545716854) — 157 tests réussis, couverture de 78 %. Cette exécution utilisait encore le modèle de test. Pour prouver la livraison du CNN, conserver le lien de la nouvelle exécution sur main et les quatre réponses du job de déploiement.
 
-La CI vérifie les empreintes de `deployment/SHA256SUMS` puis teste le passage v1 → v2 → v1 avec FastAPI. Le fichier `rollback.txt` de l’artefact `test-reports` contient les réponses de contrôle. Les [résultats historiques](resultats/README.md) précisent la provenance des deux modèles.
+La CI vérifie les empreintes de `deployment/SHA256SUMS` puis teste le passage v1 → v2 → v1 avec FastAPI. Le fichier `rollback.txt` de l’artefact `test-reports` contient les réponses de contrôle. Les [résultats historiques](results/README.md) précisent la provenance des deux modèles.
 
 ## Vérification locale
 ```bash
@@ -53,7 +53,7 @@ uv run coverage run -m pytest && uv run coverage report
 ```bash
 docker build -t musica-api:ci .
 docker run -d --rm --name musica-smoke -p 8000:8000 musica-api:ci
-bash .github/scripts/check-api.sh http://localhost:8000
+python tasks.py check-api --verify
 docker stop musica-smoke
 ```
 Optionnel : simuler le workflow avec [`act`](https://github.com/nektos/act) : `act push -j lint`.

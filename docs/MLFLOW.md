@@ -3,7 +3,7 @@
 Ce document couvre les sections *Entraînement*, *Évaluation*, *MLflow* et *Versionnage* du TP,
 ainsi que les points 1 et 4 de la démonstration (pipeline reproductible, réentraînement et rollback).
 
-Code : `src/musica/mlops/` · CLI : `musica-mlops` · Tests : `tests/test_pipeline_mlflow.py`, `tests/test_mlops_metrics.py` et `tests/test_registry.py`.
+Code : `src/musica/mlops/` · CLI : `musica-mlops` · Tests : `tests/mlops/test_pipeline_mlflow.py`, `tests/mlops/test_mlops_metrics.py` et `tests/mlops/test_registry.py`.
 
 ## 1. Une commande : données brutes → modèle enregistré
 
@@ -120,7 +120,7 @@ cp configs/mlflow.env.example configs/mlflow.env   # puis changer les mots de pa
 ```
 
 ```bash
-docker compose -f docker-compose.mlflow.yml --env-file configs/mlflow.env up -d --build
+docker compose --project-directory . -f docker/compose/mlflow.yml --env-file configs/mlflow.env up -d --build
 ```
 
 Le premier démarrage compile MinIO et son client `mc` à partir de versions figées des sources officielles.

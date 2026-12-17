@@ -62,7 +62,7 @@ packages = ["src/musica"]
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-extend-exclude = ["*.ipynb", "notebook_helpers.py"]
+extend-exclude = ["*.ipynb", "notebooks/notebook_helpers.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP"]
@@ -70,7 +70,7 @@ ignore = ["E501"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["B"]
-"tests/test_drift.py" = ["E402"]
+"tests/drift/test_drift.py" = ["E402"]
 "main.py" = ["E402"]
 
 [tool.ruff.lint.flake8-bugbear]

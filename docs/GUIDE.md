@@ -194,9 +194,9 @@ aussi les expériences plus faciles à relancer et à comparer.
 
 ## Notebook de démonstration
 
-Le notebook `musica.ipynb` présente le run de bout en bout. Les cellules restent
+Le notebook `notebooks/musica.ipynb` présente le run de bout en bout. Les cellules restent
 courtes, les graphiques montrent les points importants et les fonctions de
-support vivent dans `notebook_helpers.py`.
+support vivent dans `notebooks/notebook_helpers.py`.
 
 Étapes du notebook :
 
@@ -211,7 +211,7 @@ support vivent dans `notebook_helpers.py`.
 9. rapport de classification sous forme de DataFrame ;
 10. prédictions sur les fichiers du dossier `examples/`.
 
-Le helper `notebook_helpers.py` centralise les fonctions de visualisation et
+Le helper `notebooks/notebook_helpers.py` centralise les fonctions de visualisation et
 d’analyse utilisées par le notebook : tableaux, graphiques du dataset, courbes
 d’entraînement, matrice de confusion, DataFrame du rapport de classification et
 graphiques de prédiction.
@@ -241,11 +241,11 @@ Les principaux graphiques exportés depuis le notebook sont versionnés dans
 
 Pour ouvrir le notebook avec les dépendances du projet, il faut utiliser le
 kernel Python de l’environnement `uv`. Une option pratique est d’enregistrer ce
-kernel, puis d’ouvrir `musica.ipynb` dans Jupyter :
+kernel, puis d’ouvrir `notebooks/musica.ipynb` dans Jupyter :
 
 ```bash
 uv run python -m ipykernel install --user --name musica --display-name "Musica"
-jupyter lab musica.ipynb
+jupyter lab notebooks/musica.ipynb
 ```
 
 Si un environnement Jupyter est déjà configuré, il suffit de sélectionner le
@@ -469,8 +469,8 @@ de vérifier exactement ce qui a été entraîné :
 | Paramètres       | `logs/models/<signature>/params.json`      | Garder la configuration, les chemins, les classes et les signatures de données |
 | Historique       | `logs/models/<signature>/training_log.csv` | Revoir la perte et l’exactitude à chaque époque                                |
 | TensorBoard      | `logs/models/<signature>/tensorboard/`     | Inspecter l’exécution avec des outils de visualisation                         |
-| Notebook         | `musica.ipynb`                             | Lire et rejouer la démonstration complète avec les graphiques inline           |
-| Helpers notebook | `notebook_helpers.py`                      | Garder les fonctions d’analyse et d’affichage hors du notebook                 |
+| Notebook         | `notebooks/musica.ipynb`                             | Lire et rejouer la démonstration complète avec les graphiques inline           |
+| Helpers notebook | `notebooks/notebook_helpers.py`                      | Garder les fonctions d’analyse et d’affichage hors du notebook                 |
 
 Le run inspecté dans le notebook correspond à la signature `bddbd88ac5d1`. Cette
 signature dépend des données et des paramètres du moment. Si le jeu de données,

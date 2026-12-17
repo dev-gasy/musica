@@ -103,11 +103,11 @@ class MusicaConfig(BaseModel):
 
     @classmethod
     def load(cls, path: Path = Path("musica.toml")) -> MusicaConfig:
-        logger.info("Chargement de la configuration: {}", path)
+        logger.info("Loading configuration: {}", path)
         data = load_toml_file(path)
         config = cls(**data)
         logger.info(
-            "Configuration chargee: epochs={}, batch_size={}, lr={}, force_retrain={}",
+            "Configuration loaded: epochs={}, batch_size={}, lr={}, force_retrain={}",
             config.epochs,
             config.batch_size,
             config.learning_rate,

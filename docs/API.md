@@ -1,6 +1,6 @@
 # API de prédiction (FastAPI)
 
-Code : `src/musica/serving/` · Tests : `tests/test_api.py`
+Code : `src/musica/serving/` · Tests : `tests/serving/test_api.py`
 
 ## Chargement du modèle
 1. **MLflow Model Registry** : `models:/$MUSICA_MODEL_NAME@$MUSICA_MODEL_ALIAS`
@@ -65,7 +65,7 @@ Le conteneur monte `./models` et `./reports/drift` en lecture seule. Pour utilis
 
 ## Tests
 ```bash
-uv run --extra serving --extra dev pytest tests/test_api.py tests/test_assistant.py -q
+uv run --extra serving --extra dev pytest tests/serving/test_api.py tests/serving/test_assistant.py -q
 ```
 Le modèle et l'extraction de features sont mockés (injection via `create_app(model_factory=..., feature_fn=...)`).
 

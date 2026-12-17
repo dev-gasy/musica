@@ -1,13 +1,13 @@
 # Monitoring, logs et observabilité
 
-Couvre les sections *Logging* et *Monitoring et observabilité* de `tp.md`.
+Couvre les sections *Logging* et *Monitoring et observabilité* de `docs/assignment/brief.md`.
 
 ## Vue d'ensemble
 
 ```
 API FastAPI ──/metrics──► Prometheus ──► Grafana (dashboards Technique + Modèle)
    │                          │
-   │ logs JSON (stdout/fichier)└──► Alertmanager (règles supervision/prometheus/alerts.yml)
+   │ logs JSON (stdout/fichier)└──► Alertmanager (règles monitoring/prometheus/alerts.yml)
    ▼
 Promtail ──► Loki ──► Grafana (Explore / panneaux logs)
 ```
@@ -16,10 +16,10 @@ Promtail ──► Loki ──► Grafana (Explore / panneaux logs)
 |---|---|
 | `src/musica/observability/logging.py` | Logs JSON structurés, request id, masquage des secrets |
 | `src/musica/observability/metrics.py` | Métriques Prometheus, `instrument(app)`, `record_prediction`, `set_model_info` |
-| `docker-compose.monitoring.yml` | Stack Prometheus, Alertmanager, Loki, Promtail, Grafana |
-| `supervision/prometheus/` | Scrape config + règles d'alerte |
-| `supervision/grafana/` | Datasources et dashboards provisionnés |
-| `supervision/loki/`, `supervision/promtail/` | Logs centralisés |
+| `docker/compose/monitoring.yml` | Stack Prometheus, Alertmanager, Loki, Promtail, Grafana |
+| `monitoring/prometheus/` | Scrape config + règles d'alerte |
+| `monitoring/grafana/` | Datasources et dashboards provisionnés |
+| `monitoring/loki/`, `monitoring/promtail/` | Logs centralisés |
 
 ## Logging structuré
 
@@ -74,7 +74,7 @@ Les routes sont étiquetées par leur gabarit (`/items/{id}`) pour éviter l'exp
 ## Lancer la stack
 
 ```bash
-docker compose -f docker-compose.monitoring.yml up -d
+docker compose --project-directory . -f docker/compose/monitoring.yml up -d
 ```
 
 - Grafana : http://localhost:3000 (dossier *musica* : dashboards **Technique** et **Modèle**)
@@ -108,7 +108,7 @@ uv run --extra dev --extra monitoring pytest tests/observability -q
 Vérifier les configs :
 
 ```bash
-docker run --rm -v "$PWD/supervision/prometheus:/p" --entrypoint promtool prom/prometheus:v2.55.1 check config /p/prometheus.yml
+docker run --rm -v "$PWD/monitoring/prometheus:/p" --entrypoint promtool prom/prometheus:v2.55.1 check config /p/prometheus.yml
 ```
 
 (`check config` charge aussi `alerts.yml` si on monte le fichier au même chemin ; sinon `promtool check rules /p/alerts.yml`.)

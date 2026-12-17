@@ -16,7 +16,7 @@ from musica.observability.metrics import (  # noqa: E402
     set_model_info,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 
 
 @pytest.fixture
@@ -106,13 +106,13 @@ def test_instrument_fastapi(metrics):
 
 
 @pytest.mark.parametrize(
-    "path", sorted((ROOT / "supervision").rglob("*.yml")) + [ROOT / "docker-compose.monitoring.yml"]
+    "path", sorted((ROOT / "monitoring").rglob("*.yml")) + [ROOT / "docker/compose/monitoring.yml"]
 )
 def test_monitoring_yaml_is_valid(path):
     assert yaml.safe_load(path.read_text()) is not None
 
 
-@pytest.mark.parametrize("path", sorted((ROOT / "supervision/grafana/dashboards").glob("*.json")))
+@pytest.mark.parametrize("path", sorted((ROOT / "monitoring/grafana/dashboards").glob("*.json")))
 def test_dashboards_reference_existing_metrics(path):
     dash = json.loads(path.read_text())
     assert dash["uid"] and dash["panels"]
@@ -121,6 +121,6 @@ def test_dashboards_reference_existing_metrics(path):
 
 
 def test_alert_rules_shape():
-    rules = yaml.safe_load((ROOT / "supervision/prometheus/alerts.yml").read_text())
+    rules = yaml.safe_load((ROOT / "monitoring/prometheus/alerts.yml").read_text())
     names = {r["alert"] for g in rules["groups"] for r in g["rules"]}
     assert {"MusicaApiDown", "MusicaHighErrorRate", "MusicaDataDrift"} <= names

@@ -1,4 +1,4 @@
-"""Vérifier deux modèles et un retour arrière dans un registre MLflow temporaire."""
+"""Verify two models and a rollback using a temporary MLflow registry."""
 
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -22,10 +22,10 @@ def verify(settings: ServingSettings, version: int) -> None:
         result = response.raise_for_status().json()
         for model in (info, result["model"]):
             if model["source"] != "registry" or model["version"] != str(version):
-                raise RuntimeError(f"Version inattendue : {model}")
+                raise RuntimeError(f"Unexpected version: {model}")
         if result["prediction"] != "G_maj":
-            raise RuntimeError("Accord inattendu")
-        print(f"GET /model → registre v{version} | POST /predict → G_maj | HTTP 200", flush=True)
+            raise RuntimeError("Unexpected chord")
+        print(f"GET /model → registry v{version} | POST /predict → G_maj | HTTP 200", flush=True)
 
 
 def demo(root: Path) -> None:
@@ -59,8 +59,8 @@ def demo(root: Path) -> None:
         print(f"Promotion {name} v{version}", flush=True)
         verify(settings, version)
     if registry.rollback() != 1:
-        raise RuntimeError("Retour à la v1 impossible")
-    print("Retour arrière", flush=True)
+        raise RuntimeError("Could not restore v1")
+    print("Rollback", flush=True)
     verify(settings, 1)
 
 

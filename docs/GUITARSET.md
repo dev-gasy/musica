@@ -6,7 +6,7 @@ Le profil enrichi conserve les 36 sorties de Musica. Il ajoute 898 extraits rée
 
 ```bash
 uv sync --locked --extra dev
-bash scripts/fetch_guitarset.sh
+python tasks.py fetch-guitarset
 MLFLOW_EXPERIMENT_NAME=musica-guitarset-v1 uv run --no-sync musica-mlops \
   --config configs/guitarset.toml --model-name musica-chords-guitarset \
   pipeline --models logreg-synthetic logreg cnn --no-promote
