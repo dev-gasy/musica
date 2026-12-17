@@ -1,0 +1,2 @@
+# Installation avec pip depuis la racine du projet.
+-e .[dev,serving,monitoring,drift]

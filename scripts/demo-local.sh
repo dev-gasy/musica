@@ -36,10 +36,22 @@ wait_for http://127.0.0.1:5001/health OK
 "${monitor[@]}" up -d
 "${stack[@]}" up -d api
 wait_for http://127.0.0.1:8000/health '"model_loaded":true'
-"${stack[@]}" up -d web
+for scenario in none combined; do
+  if ! compgen -G "reports/drift/drift_${scenario}_*.html" >/dev/null; then
+    if ! compgen -G 'audio/chords/clean/*/*.wav' >/dev/null; then
+      uv run --locked --inexact --extra drift musica setup-env
+    fi
+    uv run --locked --inexact --extra drift musica drift --scenario "$scenario" --samples 30
+  fi
+done
+
+"${stack[@]}" up -d web evidently
+wait_for http://127.0.0.1:8019/ 'drift_none_'
+wait_for http://127.0.0.1:8019/ 'drift_combined_'
 wait_for http://127.0.0.1:8018/ Musica
 wait_for http://127.0.0.1:3000/api/health database
 wait_for http://127.0.0.1:3100/ready ready
 wait_for http://127.0.0.1:9093/-/ready "OK"
 wait_for 'http://127.0.0.1:9090/api/v1/query?query=up%7Bjob%3D%22musica-api%22%7D' ',"1"'
 echo 'Démo Musica → http://127.0.0.1:8018/'
+echo 'Rapports Evidently → http://127.0.0.1:8019/'

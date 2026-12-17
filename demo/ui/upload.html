@@ -4,26 +4,71 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Musica · Démo audio</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f5f4fc;color:#201b39;font:16px/1.55 system-ui}
-main{max-width:680px;margin:6vh auto;padding:20px}strong,a{color:#5138bc}
-strong{letter-spacing:.13em}h1{font-size:clamp(30px,6vw,44px);line-height:1.1;letter-spacing:-.04em}
-form{background:white;padding:clamp(16px,4vw,32px);border:1px solid #dfdcea;border-radius:20px;box-shadow:0 12px 38px #28195e09}
-input,audio{display:block;width:100%;margin:16px 0}button,input::file-selector-button{font:inherit;font-weight:600;cursor:pointer;border:none;border-radius:10px;padding:12px 16px;background:#ede9ff;color:#432c98}
-button[type=submit]{background:#5138bc;color:white}button:disabled{opacity:.55;cursor:wait}
-output{display:block;font-weight:600;margin-top:16px}output:empty{display:none}nav,section{display:flex;gap:12px 18px;flex-wrap:wrap}h2{font-size:18px;margin-top:28px}a{text-underline-offset:4px}
+* { box-sizing:border-box }
+body { margin:0; color:#111; background:white; font:16px/1.5 system-ui,sans-serif }
+header, .row, .player, button { display:flex; align-items:center; gap:12px }
+.row { justify-content:space-between }
+header { justify-content:space-between; width:min(90%,1080px); margin:auto; height:80px }
+svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+details { position:relative }
+summary, button, input { cursor:pointer }
+summary { list-style:none; padding:12px 0 12px 12px; color:#444; font-size:14px; font-weight:500 }
+summary::-webkit-details-marker { display:none }
+summary::after { content:""; display:inline-block; width:6px; height:6px; border:solid currentColor; border-width:0 1.5px 1.5px 0; transform:translateY(-3px) rotate(45deg); margin-left:10px }
+details[open] summary::after { transform:rotate(225deg) }
+nav, form { border:1px solid #ddd; background:white }
+nav { position:absolute; z-index:2; right:0; width:195px; padding:8px }
+a { color:#000; font-size:14px; text-underline-offset:4px }
+nav a { display:block; padding:9px 12px; text-decoration:none; color:inherit }
+nav a:hover { background:#f3f3f3 }
+strong { display:flex; align-items:center; gap:9px; color:#111; font:900 20px "Archivo Black","Arial Black",Arial,sans-serif; letter-spacing:-.04em }
+strong svg { width:32px; height:32px; padding:5px; color:white; background:black }
+main { width:min(560px,90%); margin:clamp(28px,calc(50svh - 310px),140px) auto 44px; text-align:center }
+h1 { color:#111; font-size:clamp(22px,7vw,40px); line-height:1.2; letter-spacing:-.05em; margin:0 0 28px; text-wrap:balance }
+@media(max-width:600px) {
+  header { height:64px }
+  main { margin-top:clamp(32px,8svh,72px) }
+  h1 { margin-bottom:22px }
+}
+.source { padding:clamp(18px,5vw,30px) }
+button { justify-content:center; background:none; border:0; color:#000; font:600 14px system-ui,sans-serif; letter-spacing:-.015em; padding:0; min-height:44px; gap:7px }
+button:enabled:hover { background:#f5f5f5; border-color:#888 }
+button:disabled { opacity:.65; cursor:default }
+.row { margin-top:-4px }
+#name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:15px; font-weight:600; letter-spacing:-.02em }
+.row button { flex-shrink:0; padding:0 14px; border:1px solid #ccc }
+:focus-visible { outline:3px solid #000; outline-offset:3px }
+.player { margin:18px 0 22px; gap:clamp(12px,3vw,18px) }
+#play:enabled:hover { background:#e5e5e5 }
+#play { width:44px; height:44px; flex:none; background:#f3f3f3 }
+#play svg { fill:currentColor; stroke:none }
+.track { position:relative; flex:1 }
+canvas, input[type=range] { display:block; width:100%; height:64px }
+input[type=range]:disabled { cursor:default }
+input[type=range] { position:absolute; inset:0; margin:0; opacity:0 }
+.track:focus-within { outline:2px solid #000 }
+time { font:500 13px system-ui,sans-serif; font-variant-numeric:tabular-nums; color:#555 }
+button[type=submit] { width:100%; background:#000; color:white; height:52px; font-size:15px }
+button[type=submit]:disabled { background:#eee; color:#666; opacity:1 }
+button[type=submit]:enabled:hover { background:#333 }
+.result { position:relative; border-top:1px solid #ddd; padding:20px }
+output { display:block; min-height:64px; font-size:14px; color:#555; overflow-wrap:anywhere }
+output b { display:block; font-size:28px; letter-spacing:-.04em; color:#000 }
+#run { display:inline-block; margin-top:8px; font-size:13px }
+audio { width:100%; margin:16px 0 }
+#run[href] { text-decoration:none; font-weight:600 }
+#run[href]:hover { text-decoration:underline }
+#run:not([href]) { color:#707070 }
+[hidden] { display:none!important }
+.notes { width:26px; height:26px; color:#777 }
+#name:not(:empty) + .notes, #name:empty { display:none }
+.keys { position:absolute; top:34px; left:50%; transform:translateX(-50%); width:56px; height:36px; color:#777 }
+output:not(:empty) + .keys { display:none }
 </style>
-<main>
-<strong>MUSICA / DÉMO LOCALE</strong>
-<h1>Quel accord jouez-vous ?</h1>
-<form>
-<label for="wav">Choisissez un court extrait avec un seul accord (WAV, 5 Mio maximum).</label>
-<input id="wav" type="file" accept=".wav,audio/wav">
-<audio controls src="/example.wav" aria-label="Écouter l’extrait"></audio>
-<section><button type="submit">Identifier l’accord</button><button type="reset">Reprendre l’exemple</button></section>
-<output aria-live="polite">Exemple chargé · G_maj.wav</output>
-<a id="run" hidden target="_blank" rel="noopener">Voir cette prédiction dans MLflow ↗</a>
-</form>
-<h2>Suivre la démonstration</h2>
+<body>
+<header>
+<strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10v4m4.5-8v12M12 2v20m4.5-15v10M21 10v4"/></svg>MUSICA</strong>
+<details><summary>Outils</summary>
 <nav aria-label="Outils locaux">
 <a href="http://127.0.0.1:5001/">MLflow</a>
 <a href="http://127.0.0.1:3000/d/musica-model">Grafana · Modèle</a>
@@ -33,6 +78,43 @@ output{display:block;font-weight:600;margin-top:16px}output:empty{display:none}n
 <a href="http://127.0.0.1:9001/">MinIO</a>
 <a href="http://127.0.0.1:8000/docs">API</a>
 </nav>
+</details>
+</header>
+<main>
+<h1>Quel accord jouez-vous ?</h1>
+<form>
+  <div class="source">
+    <div class="row">
+      <span id="name"></span>
+      <svg class="notes" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M8 17V5l13-3v13M8 9l13-3"/>
+        <ellipse cx="5.5" cy="17.5" rx="3" ry="2.5" fill="currentColor"/>
+        <ellipse cx="18.5" cy="15.5" rx="3" ry="2.5" fill="currentColor"/>
+      </svg>
+      <input id="wav" type="file" accept=".wav,audio/wav" hidden>
+      <button type="button" id="upload"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></svg>Importer</button>
+    </div>
+    <audio controls hidden aria-label="Écouter l’extrait"></audio>
+    <div class="player">
+      <button type="button" id="play" disabled aria-label="Lire"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v18l15-9z"/></svg></button>
+      <div class="track">
+        <canvas width="900" height="152"></canvas>
+        <input type="range" disabled min="0" max="1" step="any" value="0" aria-label="Position de lecture">
+      </div>
+      <time>0:00</time>
+    </div>
+    <button type="submit" disabled>Identifier l’accord</button>
+  </div>
+  <div class="result">
+    <output aria-live="polite"></output>
+    <svg class="keys" viewBox="0 0 66 42" aria-hidden="true">
+      <rect x="1" y="1" width="64" height="40"/>
+      <path d="M14 1v40m13-40v40M39 1v40M52 1v40" stroke-width="1"/>
+      <path d="M14 2v21M27 2v21M52 2v21" stroke-width="7" stroke-linecap="butt"/>
+    </svg>
+    <a id="run" aria-disabled="true" target="_blank" rel="noopener">Voir dans MLflow ↗</a>
+  </div>
+</form>
 </main>
 <script>
 const form = document.querySelector('form')
@@ -40,44 +122,135 @@ const input = document.querySelector('#wav')
 const audio = document.querySelector('audio')
 const statusLine = document.querySelector('output')
 const link = document.querySelector('#run')
+const player = form.querySelector('.player')
+const play = form.querySelector('#play')
+const seek = form.querySelector('[type=range]')
+const canvas = form.querySelector('canvas')
+const ctx = canvas.getContext('2d')
+const submit = form.querySelector('[type=submit]')
+const menu = document.querySelector('details')
+document.addEventListener('click', event => {
+  if (!menu.contains(event.target)) menu.open = false
+})
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape') menu.open = false
+})
+
+function resetResult() {
+  link.removeAttribute('href')
+  link.removeAttribute('title')
+  link.setAttribute('aria-disabled', 'true')
+  statusLine.replaceChildren()
+}
+
+const baseline = Array(75).fill(4)
+let peaks = baseline
+resetResult()
+draw()
+function draw() {
+  const position = audio.currentTime / audio.duration || 0
+  seek.value = position
+  const seconds = Math.ceil(audio.duration - audio.currentTime) || 0
+  const remaining = Math.floor(seconds/60) + ':' + String(seconds%60).padStart(2,'0')
+  form.querySelector('time').textContent = remaining
+  seek.setAttribute('aria-valuetext', remaining + ' restantes')
+  ctx.clearRect(0,0,900,152)
+  peaks.forEach((height,i) => {
+    ctx.fillStyle = i < position * peaks.length ? '#000' : '#aaa'
+    ctx.fillRect(i*12,76-height,7,2*height)
+  })
+}
+
+async function waveform() {
+  const src = audio.src
+  try {
+    const buffer = await (await fetch(src)).arrayBuffer()
+    const decoder = new OfflineAudioContext(1,1,22050)
+    const decoded = await decoder.decodeAudioData(buffer)
+    if (audio.src !== src) return
+    const samples = decoded.getChannelData(0)
+    const bins = Array(75).fill(0)
+    samples.forEach((value,i) => {
+      const bin = Math.floor(i * bins.length / samples.length)
+      bins[bin] = Math.max(bins[bin], Math.abs(value))
+    })
+    const max = Math.max(.001,...bins)
+    peaks = bins.map(value => 3 + value/max * 70)
+    draw()
+    play.disabled = seek.disabled = false
+  } catch {
+    if (audio.src !== src) return
+    player.hidden = true
+    audio.hidden = false
+  }
+}
+play.onclick = () => audio.paused ? audio.play() : audio.pause()
+audio.onplay = audio.onpause = () => {
+  play.setAttribute('aria-label', audio.paused ? 'Lire' : 'Pause')
+  play.querySelector('path').setAttribute('d', audio.paused ? 'M6 3v18l15-9z' : 'M5 4h5v16H5zM14 4h5v16h-5z')
+}
+audio.ontimeupdate = audio.onloadedmetadata = draw
+seek.oninput = () => { audio.currentTime = seek.value * audio.duration }
+
+const upload = form.querySelector('#upload')
+upload.onclick = () => input.click()
 function selectAudio(file) {
+  audio.pause()
   if (audio.src.startsWith('blob:')) URL.revokeObjectURL(audio.src)
-  audio.src = file ? URL.createObjectURL(file) : '/example.wav'
-  link.hidden = true
-  statusLine.textContent = file ? '' : 'Exemple chargé · G_maj.wav'
+  resetResult()
+  const name = form.querySelector('#name')
+  name.textContent = file?.name || ''
+  submit.disabled = play.disabled = seek.disabled = true
+  player.hidden = false
+  audio.hidden = true
+  peaks = baseline
+  audio.removeAttribute('src')
+  audio.load()
+  draw()
+  if (!file) return
+  if (!/\.wav$/i.test(file.name) || file.size > 5*1024*1024 || !file.size) {
+    statusLine.textContent = 'Choisissez un WAV non vide de 5 Mio maximum.'
+    return
+  }
+  submit.disabled = false
+  audio.src = URL.createObjectURL(file)
+  waveform()
 }
 input.onchange = () => selectAudio(input.files[0])
-form.onreset = () => selectAudio()
 form.onsubmit = async event => {
   event.preventDefault()
   const file = input.files[0]
-  link.hidden = true
-  if (file && (!/\.wav$/i.test(file.name) || file.size > 5*1024*1024)) {
-    statusLine.textContent = 'Choisissez un WAV de 5 Mio maximum.'
-    return
-  }
-  const controls = form.querySelectorAll('button,input')
+  if (!file || submit.disabled) return
+  const controls = [submit, upload, input]
   controls.forEach(el => el.disabled = true)
-  statusLine.textContent = 'Analyse en cours… La première prédiction peut prendre une minute.'
+  submit.textContent = 'Analyse en cours…'
+  resetResult()
+  const delay = setTimeout(() => statusLine.textContent = 'La première analyse peut prendre une minute.', 4000)
   try {
     const body = new FormData()
-    body.append('file', file || await (await fetch('/example.wav')).blob(), 'extrait.wav')
+    body.append('file', file, 'extrait.wav')
     const response = await fetch('/predict', {method:'POST', body})
     const data = await response.json()
     if (!response.ok) throw Error(data.detail || 'Vérifiez le fichier WAV.')
     const [note, quality] = data.prediction.split('_')
     const chord = note + ' ' + ({maj:'majeur',min:'mineur',dim:'diminué'}[quality] || '')
     const score = data.confidence.toLocaleString('fr-FR',{style:'percent',maximumFractionDigits:1})
-    statusLine.textContent = chord + ' · Confiance ' + score + ' · Modèle ' + data.model.version
+    const result = document.createElement('b')
+    result.textContent = chord
+    statusLine.replaceChildren(result, 'Confiance ' + score)
+    link.title = 'Modèle ' + data.model.version
     if (data.run_id) {
       link.href = 'http://127.0.0.1:5001/#/experiments/0/runs/' + data.run_id
-      link.hidden = false
-    } else statusLine.textContent += ' · Suivi MLflow indisponible'
+      link.removeAttribute('aria-disabled')
+    }
   } catch (error) {
     statusLine.textContent = 'Analyse impossible. ' + error.message
   } finally {
+    clearTimeout(delay)
+    submit.textContent = 'Identifier l’accord'
     controls.forEach(el => el.disabled = false)
   }
 }
 </script>
+</body>
 </html>

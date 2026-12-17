@@ -15,3 +15,11 @@ services:
     ports: ["127.0.0.1:8018:8018"]
     healthcheck:
       disable: true
+  evidently:
+    image: musica-api:latest
+    command: python -m http.server 8019 --directory /reports
+    volumes:
+      - ./reports/drift:/reports:ro
+    ports: ["127.0.0.1:8019:8019"]
+    healthcheck:
+      disable: true

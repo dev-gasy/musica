@@ -1,0 +1,2 @@
+# Dépendances du service FastAPI définies dans pyproject.toml.
+.[serving]
