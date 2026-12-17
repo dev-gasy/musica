@@ -1,11 +1,100 @@
-# Musica
+# Laboratoire MLOps — Musica
 
-Musica reconnaît un accord isolé parmi 36 classes à partir d’un court extrait WAV.
-Pour essayer le modèle fourni, lancez la **démo Docker** ci-dessous. Aucun entraînement
-n’est nécessaire. Pour modifier le code ou entraîner un modèle sans Docker,
-passez à [l’installation Python](#installation-python).
+Reconnaissance d’accords à partir de fichiers WAV, de la préparation des données
+à la supervision d’une API FastAPI.
 
-## Récupérer le projet
+**Premier lancement** — installez [les prérequis](#5-prérequis), puis lancez
+`python taches.py installer` et `python taches.py demo` depuis la racine du projet.
+Ouvrez [Musica](http://127.0.0.1:8018/) une fois les services prêts.
+
+## Table des matières
+
+- [1. Description du projet](#1-description-du-projet)
+- [2. Architecture](#2-architecture)
+- [3. Technologies et versions](#3-technologies-et-versions)
+- [4. Structure du projet](#4-structure-du-projet)
+- [5. Prérequis](#5-prérequis)
+- [6. Installation de l’environnement virtuel](#6-installation-de-lenvironnement-virtuel)
+- [7. Le lanceur de tâches taches.py](#7-le-lanceur-de-tâches-tachespy)
+- [8. Exécution rapide](#8-exécution-rapide)
+- [9. Exécution pas à pas](#9-exécution-pas-à-pas)
+- [10. Servir l’API avec Uvicorn](#10-servir-lapi-avec-uvicorn)
+- [11. Intégration et déploiement avec GitHub Actions](#11-intégration-et-déploiement-avec-github-actions)
+- [12. Référence de l’API REST](#12-référence-de-lapi-rest)
+- [13. Supervision et alertes](#13-supervision-et-alertes)
+- [14. Configuration](#14-configuration)
+- [15. Résultats obtenus](#15-résultats-obtenus)
+- [16. Dépannage](#16-dépannage)
+- [17. Pour aller plus loin](#17-pour-aller-plus-loin)
+
+## 1. Description du projet
+
+Musica identifie un accord isolé parmi 36 classes (12 notes et 3 qualités).
+Le laboratoire permet de tester un CNN déjà entraîné, de comparer ce modèle à une
+régression logistique et de suivre les prédictions, les erreurs et la dérive.
+
+## 2. Architecture
+
+```text
+Fichiers WAV → préparation → caractéristiques → CNN et régression → registre MLflow
+                                                                          ↓
+Navigateur → interface Musica → API FastAPI ← modèle champion ou CNN fourni
+                   ↓                 ├── métriques → Prometheus → Grafana
+                 MLflow              └── journaux → Promtail → Loki → Grafana
+
+Jeu de test → scénarios de perturbation → rapports Evidently
+```
+
+Par défaut, le pipeline Python utilise SQLite (`mlflow.db`). La démo Docker dispose
+de son propre serveur MLflow avec PostgreSQL et MinIO. Pour rendre un modèle
+entraîné localement visible dans la démo, suivez le [guide MLflow](docs/MLFLOW.md#6-serveur-mlflow--postgresql--minio).
+
+## 3. Technologies et versions
+
+| Composant | Version ou référence | Utilisation |
+|---|---|---|
+| Python | 3.12 ou 3.13 | 3.13 en local par défaut, 3.12 dans Docker |
+| TensorFlow et scikit-learn | [uv.lock](uv.lock) | Entraînement et prédiction |
+| FastAPI et Uvicorn | [pyproject.toml](pyproject.toml) | Service HTTP |
+| MLflow et Evidently | [uv.lock](uv.lock) | Suivi des expériences et dérive |
+| Docker Compose | 2.24.4 ou plus récent | Démarrage de la démo et de la supervision |
+
+## 4. Structure du projet
+
+```text
+musica/
+├── taches.py                    Lanceur Python
+├── pyproject.toml, uv.lock       Dépendances et versions verrouillées
+├── requirements.txt             Installation avec pip
+├── requirements-api.txt         Installation du service seul
+├── musica.toml, .env.example    Paramètres et exemple de configuration
+├── src/
+│   ├── demo_locale.py           Cycle de vie des services Docker
+│   ├── verifier_api.py          Contrôle des prédictions
+│   └── musica/                  Code métier
+│       ├── audio/, augmentation/, data/
+│       ├── modeling/, workflows/, mlops/
+│       └── serving/, observability/, drift/
+├── assets/, examples/           Ressources et extraits WAV
+├── audio/, data/, models/       Données et modèles locaux
+├── deployment/                  Modèles livrés
+├── demo/, scripts/              Interfaces et utilitaires
+├── tests/, pytest.ini           Tests et configuration de pytest
+├── configs/, docker/            Configuration des services
+├── Dockerfile, docker-compose*.yml
+├── supervision/                 Métriques, alertes et tableaux de bord
+├── logs/, reports/              Journaux et rapports générés
+├── .github/workflows/ci.yml     Intégration et déploiement
+└── docs/, musica.ipynb          Guides et notebook
+```
+
+Les répertoires de travail apparaissent au fil des tâches.
+
+## 5. Prérequis
+
+Installez [Python](https://www.python.org/downloads/) 3.12 ou 3.13 et
+[uv](https://docs.astral.sh/uv/getting-started/installation/). Si la commande Python
+s’appelle `python3` ou `py -3.13` sur votre machine, remplacez `python` dans les exemples.
 
 Si vous avez déjà le dépôt, ouvrez un terminal à sa racine, là où se trouvent
 `musica.toml` et `docker-compose.yml`. Sinon, exécutez les commandes suivantes.
@@ -17,29 +106,50 @@ cd musica
 
 Exécutez toutes les commandes du guide depuis ce dossier, y compris dans les nouveaux terminaux.
 
-## Lancer la démo Docker
-
-### 1. Vérifier les prérequis
-
-Installez [Docker avec Compose](https://docs.docker.com/compose/install/) (v2.24.4 ou plus récente)
-et [uv](https://docs.astral.sh/uv/getting-started/installation/). Démarrez Docker.
-Vérifiez que Docker et uv sont disponibles
-et préparez Python 3.13, la version indiquée dans `.python-version`.
-
-```console
-docker info
-docker compose version
-uv --version
-uv python install 3.13
-```
+Pour la démo uniquement, démarrez [Docker avec Compose](https://docs.docker.com/compose/install/).
+Vérifiez que `docker info` affiche la section serveur et que `docker compose version`
+indique une version compatible.
 
 Les ports 3000, 3100, 5001, 8000, 8018, 8019, 9000, 9001, 9090 et 9093
 doivent être libres ou déjà utilisés par les services de cette démo.
 
-### 2. Démarrer les services
+## 6. Installation de l’environnement virtuel
 
 ```console
-uv run --no-project python scripts/demo_local.py
+python --version
+uv --version
+python taches.py installer
+```
+
+Le lanceur utilise `uv sync --locked` avec les groupes optionnels de développement,
+service, supervision et dérive. Il crée ou synchronise `.venv` et utilise ensuite
+directement ses exécutables. Aucune activation manuelle n’est nécessaire.
+Les fichiers `requirements*.txt` référencent les mêmes dépendances pour les utilisateurs de pip.
+
+## 7. Le lanceur de tâches taches.py
+
+```console
+python taches.py aide
+python taches.py donnees --plan-only
+```
+
+La première commande liste les tâches. La seconde affiche les opérations prévues
+sans générer de fichiers audio. Les options placées après le nom d’une tâche
+sont transmises à la commande correspondante.
+
+| Objectif | Tâches |
+|---|---|
+| Gérer la démo | `demo`, `verifier-api`, `arreter` |
+| Préparer et entraîner | `donnees`, `manifest`, `entrainer-mlflow`, `pipeline` |
+| Gérer le registre | `registre`, `promouvoir`, `reentrainer`, `rollback` |
+| Servir et évaluer | `api`, `guide`, `surveillance`, `tests`, `couverture` |
+
+## 8. Exécution rapide
+
+### Essayer le modèle fourni avec Docker
+
+```console
+python taches.py demo
 ```
 
 Le premier lancement nécessite une connexion Internet et peut prendre plusieurs
@@ -50,8 +160,6 @@ rapports Evidently. Le fichier `.env` est facultatif. Gardez les identifiants lo
 L’API charge le modèle `champion` de MLflow ou, à défaut, le CNN fourni dans
 `deployment/`. Attendez que le terminal affiche les adresses de la démo et des
 rapports. Les services continuent de tourner en arrière-plan.
-
-### 3. Identifier un premier accord
 
 1. Ouvrez [Musica](http://127.0.0.1:8018/) et cliquez sur **Importer**.
 2. Sélectionnez [examples/G_maj.wav](examples/G_maj.wav) ou un WAV de 5 Mio maximum contenant un seul accord.
@@ -65,86 +173,34 @@ le modèle soit chargé, affiche la réponse de `/health` puis envoie `G_maj.wav
 à `/predict`. Le champ `prediction` contient l’accord reconnu.
 
 ```console
-uv run --no-project --with httpx python scripts/check_api.py
+python taches.py verifier-api
 ```
 
-### 4. Arrêter et relancer la démo
+Pour arrêter les services et conserver les données, exécutez la commande suivante.
 
 ```console
-uv run --no-project python scripts/demo_local.py stop
+python taches.py arreter
 ```
 
-Cette commande arrête aussi l’API et la supervision. Les volumes et les données
-sont conservés. Relancez la démo avec `uv run --no-project python scripts/demo_local.py`.
-
-### En cas de problème
-
-- **Docker ne répond pas** — démarrez le moteur Docker et vérifiez que `docker info` affiche la section serveur.
-- **Port déjà occupé** — vérifiez les ports publiés avec `docker ps`. Si vous avez lancé l’API Python sur le port 8000, arrêtez-la avec `Ctrl+C`.
-- **Service indisponible** — consultez les derniers journaux de l’API avec `docker compose logs --tail=100 api`, puis le [guide de dépannage](docs/TROUBLESHOOTING.md).
-
-## Explorer les services de la démo
-
-Gardez la démo en marche pour accéder aux liens suivants.
-
-| Application | Utilisation |
-|---|---|
-| [Musica](http://127.0.0.1:8018/) | Importer un WAV et identifier l’accord. |
-| [FastAPI](http://127.0.0.1:8000/docs) | Tester `POST /predict` et vérifier le modèle actif avec [`/health`](http://127.0.0.1:8000/health). |
-| [MLflow · Experiments](http://127.0.0.1:5001/) | Ouvrir `Default` pour les prédictions. Dans `musica-chords`, déplier `pipeline` pour comparer le F1 macro du CNN et de la régression logistique. |
-| [MLflow · Registre](http://127.0.0.1:5001/#/models/musica-chords) | Repérer l’alias `champion` et comparer sa version à celle de l’API. |
-| [Grafana · Modèle](http://127.0.0.1:3000/d/musica-model) et [Grafana · API](http://127.0.0.1:3000/d/musica-technical) | Suivre les prédictions, les erreurs et les temps de réponse. |
-| [Prometheus](http://127.0.0.1:9090/targets) | Vérifier que la cible `musica-api` est `UP`. |
-| [Grafana Explore · Loki](http://127.0.0.1:3000/explore) | Sélectionner Loki et rechercher `{job="musica"}` pour consulter les journaux transmis par Promtail. |
-| [Alertmanager](http://127.0.0.1:9093/) | Consulter les alertes actives. |
-| [MinIO](http://127.0.0.1:9001/) | Explorer les artefacts MLflow avec les identifiants `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` de `configs/mlflow.env`. |
-| [Evidently · Rapports](http://127.0.0.1:8019/) | Comparer les données avant et après perturbation. |
-
-PostgreSQL conserve les métadonnées de MLflow. Docker démarre PostgreSQL,
-Promtail et Loki en arrière-plan. Sur une installation neuve, les essais
-d’entraînement et l’alias `champion` apparaissent après [l’entraînement avec le serveur MLflow](docs/MLFLOW.md#6-serveur-mlflow--postgresql--minio).
-
-Pour Grafana, utilisez par défaut `admin` / `admin` à la première connexion.
-Lancez plusieurs prédictions espacées de 15 secondes pour alimenter les graphiques.
-
-### Actualiser les rapports Evidently
-
-Le script prépare les extraits audio si nécessaire et génère chaque rapport
-manquant à partir du jeu de test local. Les WAV envoyés à la démo restent
-indépendants de cette comparaison. Pour actualiser les deux rapports
-pendant que la démo tourne, exécutez ces commandes.
+### Entraîner les modèles en local sans Docker
 
 ```console
-uv run --locked --inexact --extra drift musica drift --scenario none --samples 30
-uv run --locked --inexact --extra drift musica drift --scenario combined --samples 30
+python taches.py pipeline
 ```
 
-Dans [les rapports locaux](http://127.0.0.1:8019/), ouvrez le dernier
-`drift_none_*.html` (témoin), puis `drift_combined_*.html` (bruit, baisse
-du volume et filtrage des aigus). Comparez la part des caractéristiques
-dont la distribution a changé. Voir le [guide de la dérive](docs/DRIFT.md).
+Cette tâche enchaîne la préparation des données, la comparaison des deux modèles
+et l’affichage des versions enregistrées. Elle peut prendre plusieurs minutes.
+Passez ensuite à [l’API locale](#10-servir-lapi-avec-uvicorn).
 
-## Installation Python
+## 9. Exécution pas à pas
 
-Utilisez [uv](https://docs.astral.sh/uv/getting-started/installation/) avec Python
-3.13 (3.12 est également pris en charge). Installez les dépendances dans `.venv`
-à partir de `uv.lock`. Les commandes `uv run --no-sync` utilisent ensuite cet
-environnement sans avoir à l’activer.
+Ces étapes détaillent le pipeline local. Si vous venez de l’exécuter, vous pouvez
+passer directement aux contrôles.
 
-```console
-uv python install 3.13
-uv sync --locked --extra dev --extra serving --extra monitoring --extra drift
-uv run --no-sync musica --help
-```
-
-### Préparer les données
-
-Les chemins et paramètres d’entraînement se règlent dans [musica.toml](musica.toml).
-La première commande affiche les opérations prévues. La seconde prépare les fichiers manquants.
+### Étape 1 — Préparer les données
 
 ```console
-uv run --no-sync musica setup-env --plan-only
-uv run --no-sync musica setup-env
+python taches.py donnees
 ```
 
 Vérifiez que les quatre répertoires suivants existent.
@@ -174,34 +230,158 @@ assets/soundfonts/FluidR3_GM.sf2
 Sans ce fichier, `setup-env` continue quand même avec le mode de rendu `auto`, qui
 utilise PrettyMIDI.
 
-### Entraîner et lancer l’API locale
-
-Arrêtez la démo Docker si elle occupe le port 8000. Par défaut, le pipeline local
-utilise SQLite et stocke les artefacts dans le répertoire de travail.
-Le premier entraînement peut prendre plusieurs minutes.
+### Étape 2 — Comparer les modèles
 
 ```console
-uv run --no-sync musica-mlops pipeline
-uv run --no-sync musica-mlops versions
-uv run --no-sync uvicorn musica.serving.app:get_app --factory --port 8000
+python taches.py entrainer-mlflow
 ```
 
-Depuis un autre terminal, envoyez un extrait WAV et consultez [les métriques](http://127.0.0.1:8000/metrics).
+Relevez le F1 macro de validation des deux candidats et le nom du modèle retenu.
+
+### Étape 3 — Consulter le registre
 
 ```console
-uv run --no-sync python scripts/check_api.py
-uv run --no-sync musica drift --scenario none --samples 30
-uv run --no-sync musica drift --scenario combined --samples 30 --registry-model
+python taches.py registre
 ```
 
-Arrêtez le serveur avec `Ctrl+C` dans le premier terminal.
+Repérez la version associée à l’alias `champion`. Pour réentraîner les modèles,
+utilisez `python taches.py reentrainer`. Pour revenir à une version antérieure,
+utilisez `python taches.py rollback`, puis redémarrez l’API et vérifiez `/model`.
+
+### Étape 4 — Comparer les rapports de dérive
+
+La démo Docker génère les rapports manquants à partir du jeu de test local. Les WAV envoyés à la démo restent
+indépendants de cette comparaison. Pour générer les deux rapports en local, exécutez ces commandes.
+
+```console
+python taches.py surveillance --scenario none --samples 30
+python taches.py surveillance --scenario combined --samples 30
+```
+
+Dans `reports/drift/` ou [avec la démo Docker](http://127.0.0.1:8019/), ouvrez le dernier
+`drift_none_*.html` (témoin), puis `drift_combined_*.html` (bruit, baisse
+du volume et filtrage des aigus). Comparez la part des caractéristiques
+dont la distribution a changé. Voir le [guide de la dérive](docs/DRIFT.md).
+
+### Étape 5 — Vérifier le code et les tests
+
+```console
+python taches.py tests -q
+python taches.py couverture -q
+uv run --no-sync ruff check .
+uv run --no-sync ruff format --check .
+```
+
+## 10. Servir l’API avec Uvicorn
+
+Après l’entraînement, libérez le port 8000 avec `python taches.py arreter` si
+la démo Docker est active. Dans un premier terminal, lancez le serveur.
+
+```console
+python taches.py api
+```
+
+Dans un second terminal, exécutez `python taches.py verifier-api` puis consultez
+[la documentation interactive](http://127.0.0.1:8000/docs).
+Arrêtez Uvicorn avec `Ctrl+C` dans le premier terminal.
+
+## 11. Intégration et déploiement avec GitHub Actions
+
+Le [workflow CI/CD](.github/workflows/ci.yml) contrôle le formatage, les tests,
+la couverture et les prédictions de l’image Docker. Voir le [guide de déploiement](docs/CICD.md).
+
+### Vérifier le CNN directement dans Docker
+
+Avec Docker et uv, depuis la racine du dépôt, sur un port 8000 libre, lancez ce contrôle indépendamment de l’entraînement précédent.
+
+```console
+docker build -t musica-api:verification .
+docker run --rm -d --name musica-verification -p 127.0.0.1:8000:8000 musica-api:verification
+python taches.py verifier-api --verify
+docker stop musica-verification
+```
+
+Le [CNN embarqué](docs/CICD.md#provenance-et-preuves) reconnaît les quatre exemples. Ce contrôle vérifie le service. Pour mesurer la généralisation, consulter [GuitarSet](docs/GUITARSET.md). Si un ancien fichier `.env` pointe vers un modèle absent, utiliser `MUSICA_LOCAL_MODEL_PATH=deployment/musica-chords-v1.keras`.
+
+## 12. Référence de l’API REST
+
+| Méthode | Route | Résultat attendu |
+|---|---|---|
+| GET | `/health` | `model_loaded` vaut `true` quand le modèle est prêt |
+| GET | `/model` | Identité et version du modèle actif |
+| POST | `/predict` | Accord et confiance pour un WAV envoyé dans le champ `file` |
+| GET | `/metrics` | Mesures au format Prometheus |
+| POST | `/assistant` | Réponse documentaire avec sources |
+
+Consultez [les formats de requête et de réponse](docs/API.md).
+
+## 13. Supervision et alertes
+
+Gardez la démo en marche pour accéder aux liens suivants.
+
+| Application | Utilisation |
+|---|---|
+| [Musica](http://127.0.0.1:8018/) | Importer un WAV et identifier l’accord. |
+| [FastAPI](http://127.0.0.1:8000/docs) | Tester `POST /predict` et vérifier le modèle actif avec [`/health`](http://127.0.0.1:8000/health). |
+| [MLflow · Experiments](http://127.0.0.1:5001/) | Ouvrir `Default` pour les prédictions. Dans `musica-chords`, déplier `pipeline` pour comparer le F1 macro du CNN et de la régression logistique. |
+| [MLflow · Registre](http://127.0.0.1:5001/#/models/musica-chords) | Repérer l’alias `champion` et comparer sa version à celle de l’API. |
+| [Grafana · Modèle](http://127.0.0.1:3000/d/musica-model) et [Grafana · API](http://127.0.0.1:3000/d/musica-technical) | Suivre les prédictions, les erreurs et les temps de réponse. |
+| [Prometheus](http://127.0.0.1:9090/targets) | Vérifier que la cible `musica-api` est `UP`. |
+| [Grafana Explore · Loki](http://127.0.0.1:3000/explore) | Sélectionner Loki et rechercher `{job="musica"}` pour consulter les journaux transmis par Promtail. |
+| [Alertmanager](http://127.0.0.1:9093/) | Consulter les alertes actives. |
+| [MinIO](http://127.0.0.1:9001/) | Explorer les artefacts MLflow avec les identifiants `AWS_ACCESS_KEY_ID` et `AWS_SECRET_ACCESS_KEY` de `configs/mlflow.env`. |
+| [Evidently · Rapports](http://127.0.0.1:8019/) | Comparer les données avant et après perturbation. |
+
+PostgreSQL conserve les métadonnées de MLflow. Docker démarre PostgreSQL,
+Promtail et Loki en arrière-plan. Sur une installation neuve, les essais
+d’entraînement et l’alias `champion` apparaissent après [l’entraînement avec le serveur MLflow](docs/MLFLOW.md#6-serveur-mlflow--postgresql--minio).
+
+Pour Grafana, utilisez par défaut `admin` / `admin` à la première connexion.
+Lancez plusieurs prédictions espacées de 15 secondes pour alimenter les graphiques.
+
+La règle `MusicaHighErrorRate` surveille le taux de réponses HTTP 5xx sur cinq minutes.
+Consultez les [règles d’alerte](supervision/prometheus/alerts.yml) et le
+[guide de supervision](docs/MONITORING.md).
+
+## 14. Configuration
+
+| Fichier | Paramètres |
+|---|---|
+| [musica.toml](musica.toml) | Données, préparation audio et entraînement |
+| [.env.example](.env.example) | Modèle local, alias MLflow, port de l’API et taille maximale des fichiers |
+| [configs/mlflow.env.example](configs/mlflow.env.example) | Modèle de configuration de PostgreSQL et MinIO |
+
+Pour personnaliser l’API Docker autonome, copiez `.env.example` dans `.env`.
+La commande `demo` fixe ses propres ports et utilise `http://mlflow:5000` entre conteneurs.
+Gardez `.env` et `configs/mlflow.env` hors de Git.
+
+## 15. Résultats obtenus
+
+| Modèle Musica v1 | F1 macro de validation | F1 macro de test |
+|---|---:|---:|
+| CNN livré | 99,13 % | 99,13 % |
+| Régression logistique | 92,88 % | 93,40 % |
+
+Ces valeurs viennent des [expériences archivées](docs/resultats/README.md).
+Elles décrivent le jeu de données de la version livrée.
+
+## 16. Dépannage
+
+- **Docker ne répond pas** — démarrez le moteur Docker et vérifiez que `docker info` affiche la section serveur.
+- **Port déjà occupé** — vérifiez les ports publiés avec `docker ps`. Si vous avez lancé l’API Python sur le port 8000, arrêtez-la avec `Ctrl+C`.
+- **Service indisponible** — consultez les derniers journaux de l’API avec `docker compose logs --tail=100 api`, puis le [guide de dépannage](docs/TROUBLESHOOTING.md).
+
+- **Commande introuvable dans .venv** — relancez `python taches.py installer` à la racine.
+- **Registre Docker vide après entraînement** — vérifiez la destination MLflow indiquée en section 2.
+
+## 17. Pour aller plus loin
 
 ### Guide interactif des 15 diapositives
 
 Après l’installation Python, lancez le guide local.
 
 ```console
-uv run --no-sync uvicorn demo.app:app --port 8017
+python taches.py guide
 ```
 
 Ouvrez [le guide Musica](http://127.0.0.1:8017/) et gardez le serveur actif.
@@ -209,18 +389,6 @@ Copiez les commandes dans un autre terminal à la racine du projet.
 Les coches sont manuelles et enregistrées dans le navigateur. Les liens vers
 les outils locaux nécessitent le démarrage des services correspondants.
 Le lecteur audio utilise le modèle local du guide, distinct de l’API Docker sur le port 8000.
-
-### Vérifier le code et lancer les tests
-
-```console
-uv run --no-sync pytest
-uv run --no-sync ruff check .
-uv run --no-sync ruff format --check .
-uv run --no-sync coverage run -m pytest -q
-uv run --no-sync coverage report
-```
-
-## Vérifications et déploiement
 
 ### Démontrer le retour arrière sans modifier le registre courant
 
@@ -238,49 +406,7 @@ client de test FastAPI vérifie la version dans `/model` et la prédiction de
 Le registre temporaire est supprimé à la fin. Ces numéros de version sont propres
 à la démonstration. Le CNN embarqué dans Docker reste la v1 de Musica.
 
-Consulter les [scores et matrices de confusion](docs/resultats/README.md)
-pour distinguer l’essai court, le modèle livré et le profil GuitarSet.
-
-### Vérifier le CNN directement dans Docker
-
-Avec Docker et uv, depuis la racine du dépôt, sur un port 8000 libre, lancez ce contrôle indépendamment de l’entraînement précédent.
-
-```console
-docker build -t musica-api:verification .
-docker run --rm -d --name musica-verification -p 127.0.0.1:8000:8000 musica-api:verification
-uv run --no-project --with httpx python scripts/check_api.py --verify
-docker stop musica-verification
-```
-
-Le [CNN embarqué](docs/CICD.md#provenance-et-preuves) reconnaît les quatre exemples. Ce contrôle vérifie le service. Pour mesurer la généralisation, consulter [GuitarSet](docs/GUITARSET.md). Si un ancien fichier `.env` pointe vers un modèle absent, utiliser `MUSICA_LOCAL_MODEL_PATH=deployment/musica-chords-v1.keras`.
-
-Pour servir le champion dans Docker, entraînez le modèle avec le [serveur MLflow](docs/MLFLOW.md#6-serveur-mlflow--postgresql--minio) plutôt qu’avec SQLite. Copiez
-`.env.example` dans `.env` et définissez `MLFLOW_TRACKING_URI=http://host.docker.internal:5001`.
-Lancez `docker compose up -d --build` puis ouvrez Grafana après avoir démarré
-la [pile de monitoring](docs/MONITORING.md). Configurez le webhook GitHub et l’URL
-de vérification pour un [déploiement automatique distant](docs/CICD.md).
-
-Réentraînez avec `uv run --no-sync musica-mlops retrain`, puis revenez à une version
-antérieure avec `uv run --no-sync musica-mlops rollback`. Après modification de
-l’alias, redémarrez l’API et contrôlez la version sur `/model`.
-
-## Structure
-
-| Dossier ou fichier | Rôle |
-| --- | --- |
-| `src/musica/cli/` | Définition des arguments, exécution et dispatch des commandes `musica`. |
-| `src/musica/config.py`, `src/musica/config_sections.py`, `musica.toml` | Chargement du fichier TOML et validation Pydantic de ses sections. |
-| `src/musica/audio/`, `augmentation/` | Génération et lecture de l’audio, manifestes et augmentation WAV. |
-| `src/musica/data/` | Ingestion, validation et partitionnement des données. |
-| `src/musica/modeling/`, `workflows/` | Extraction de caractéristiques, modèles et orchestration de l’entraînement. |
-| `src/musica/mlops/`, `drift/` | Suivi MLflow, registre des modèles et mesure de la dérive. |
-| `src/musica/serving/`, `observability/` | API FastAPI, schémas de réponse Pydantic, journaux et métriques. |
-| `tests/` | Tests à plat, organisés par domaine dans les noms de fichiers. |
-| `assets/`, `audio/`, `data/` | Ressources audio, jeux de données préparés et données locales. |
-| `configs/`, `docker/`, `supervision/`, `.github/workflows/` | Configurations d’exécution, conteneurs, supervision et CI. |
-| `docs/`, `examples/`, `musica.ipynb` | Documentation, exemples et démonstration interactive. |
-
-## À lire
+### À lire
 
 - [Démonstration et proposition de pilote](docs/INVESTISSEURS.md)
 - [Configuration détaillée](docs/SETUP.md)
@@ -288,21 +414,21 @@ l’alias, redémarrez l’API et contrôlez la version sur `/model`.
 - [Guide technique](docs/GUIDE.md)
 - [Notebook](musica.ipynb)
 
-## Livrables du TP
+### Livrables du TP
 
 Les livrables sont conservés localement dans `delivery/` et ne sont pas inclus
 dans le dépôt Git. Ils sont facultatifs pour lancer Musica.
 
 Si vous disposez des fichiers originaux de narration et de la vidéo attendus par [le script](scripts/narration.py), vous pouvez régénérer la voix française avec [Chatterbox Multilingual](https://github.com/resemble-ai/chatterbox) en exécutant `uv run scripts/narration.py` avec FFmpeg installé. Le premier lancement télécharge le modèle. Le script lit le minutage du DOCX, conserve les deux premières secondes du M4A et remplace la piste audio et la vidéo dans `delivery/` sans réencoder les images.
 
-## Assistant documentaire RAG
+### Assistant documentaire RAG
 
 `POST /assistant` répond aux questions sur les prédictions, MLflow et la dérive
 en citant les extraits consultés. La recherche fonctionne hors ligne et la
 sélection par un LLM local s’active avec Ollama.
 [Configuration et évaluation de l’assistant](docs/RAG.md).
 
-## Entraînement sur des accords réellement joués
+### Entraînement sur des accords réellement joués
 
 Le profil GuitarSet ajoute des prises de guitare acoustique et sépare les
 guitaristes entre entraînement, validation et test. Il compare le CNN et la
